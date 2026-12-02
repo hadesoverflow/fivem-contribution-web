@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Eye, Search, X } from 'lucide-react';
+import { Eye, Search, X } from 'lucide-react';
 import { RESOURCE_ITEMS } from '../data/items';
 import { computeLeaderboard } from '../services/contributionService';
 import { money } from '../utils/formatters';
@@ -8,19 +8,21 @@ import { usePagination } from '../hooks/usePagination';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { ResourceTile } from '../components/ui/ResourceTile';
 import { PaginationFooter } from '../components/ui/PaginationFooter';
+import { PeriodFilterBar } from '../components/ui/PeriodFilterBar';
 import { useApp } from '../hooks/useApp';
 
 export function LeaderboardPage() {
   const { users, reports, currentUser } = useApp();
   const [metric, setMetric] = useState('score');
   const [period, setPeriod] = useState('all');
+  const [periodOffset, setPeriodOffset] = useState(0);
   const [scope, setScope] = useState('all');
   const [query, setQuery] = useState('');
   const [detailMember, setDetailMember] = useState(null);
 
   const ranked = useMemo(
-    () => computeLeaderboard(users, reports, metric, period),
-    [users, reports, metric, period]
+    () => computeLeaderboard(users, reports, metric, period, periodOffset),
+    [users, reports, metric, period, periodOffset]
   );
 
   const myEntry = ranked.find(m => m.userId === currentUser.id);
@@ -39,7 +41,7 @@ export function LeaderboardPage() {
     totalItems,
     startIdx,
     pageItems: pageRows
-  } = usePagination(visibleList, 10, [metric, period, scope, query, ranked.length]);
+  } = usePagination(visibleList, 10, [metric, period, periodOffset, scope, query, ranked.length]);
 
   const rankIcon = r => (r === 1 ? '👑' : r === 2 ? '🥈' : r === 3 ? '🥉' : r === 4 ? '🏅' : '🎖️');
 
@@ -161,14 +163,13 @@ export function LeaderboardPage() {
               ))}
             </div>
 
-            <div className="ctrl-select-wrap">
-              <select value={period} onChange={e => setPeriod(e.target.value)}>
-                <option value="all">Tất cả thời gian</option>
-                <option value="7d">7 ngày gần nhất</option>
-                <option value="today">Hôm nay</option>
-              </select>
-              <ChevronDown size={15} />
-            </div>
+            <PeriodFilterBar
+              compact
+              period={period}
+              offset={periodOffset}
+              onPeriodChange={setPeriod}
+              onOffsetChange={setPeriodOffset}
+            />
 
             <div className="ctrl-search lb-search">
               <Search size={15} />

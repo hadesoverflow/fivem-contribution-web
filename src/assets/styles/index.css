@@ -267,6 +267,69 @@ body,
   color: rgba(226, 234, 246, 0.72) !important;
 }
 
+/* Period Filter Bar (All / Weekly / Monthly) */
+.dashboard-period-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.period-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.period-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 9px;
+  background: rgba(8, 13, 22, 0.36);
+  border: 1px solid rgba(242, 196, 95, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.period-range-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe08a;
+  white-space: nowrap;
+}
+
+.period-nav-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4ebf7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.period-nav-btn:hover:not(:disabled) {
+  background: rgba(242, 196, 95, 0.22);
+  border-color: rgba(242, 196, 95, 0.55);
+  color: #ffdf85;
+}
+
+.period-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* Crystal Glassmorphic Modals (Report, Weapon, User, Detail, Sync) */
 .modal-backdrop {
   background: rgba(6, 10, 18, 0.36) !important;

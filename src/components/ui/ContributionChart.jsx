@@ -2,12 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { computeChartSeries } from '../../services/contributionService';
 import { money } from '../../utils/formatters';
 
-export function ContributionChart({ reports, baselineReports, isPersonal = false }) {
+export function ContributionChart({
+  reports,
+  baselineReports,
+  isPersonal = false,
+  period = 'all',
+  periodOffset = 0
+}) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
-  const { series, maxVal, ticks, cashLegendLabel } = useMemo(
-    () => computeChartSeries(reports, baselineReports, isPersonal),
-    [reports, baselineReports, isPersonal]
+  const { series, maxVal, ticks, subtitle, cashLegendLabel } = useMemo(
+    () => computeChartSeries(reports, baselineReports, isPersonal, period, periodOffset),
+    [reports, baselineReports, isPersonal, period, periodOffset]
   );
 
   const plotLeft = 52;
@@ -34,7 +40,7 @@ export function ContributionChart({ reports, baselineReports, isPersonal = false
     <div className="panel chart-panel-card">
       <div className="chart-card-head">
         <h2>
-          {isPersonal ? 'Thống Kê Của Tôi' : 'Thống Kê Cống Hiến'} <span>(7 Ngày Gần Nhất)</span>
+          {isPersonal ? 'Thống Kê Của Tôi' : 'Thống Kê Cống Hiến'} <span>{subtitle}</span>
         </h2>
       </div>
       <div className="chart-card-body">
@@ -133,15 +139,15 @@ export function ContributionChart({ reports, baselineReports, isPersonal = false
 
             {hoverIdx !== null && points[hoverIdx] && (() => {
               const p = points[hoverIdx];
-              const tipW = 138;
+              const tipW = 148;
               const tipH = 44;
               const tipX = Math.min(Math.max(plotLeft + 4, p.cx - tipW / 2), plotRight - tipW - 4);
               const tipY = Math.max(4, Math.min(p.barY, p.lineY) - tipH - 10);
               return (
                 <g style={{ pointerEvents: 'none' }}>
                   <rect x={tipX} y={tipY} width={tipW} height={tipH} rx="7" fill="#0d121ef2" stroke="#475269" strokeWidth="1" />
-                  <text x={tipX + 9} y={tipY + 15} fill="#cbd5e8" fontSize="9.5" fontWeight="700">
-                    Ngày {p.ddmm}/2026
+                  <text x={tipX + 9} y={tipY + 15} fill="#cbd5e8" fontSize="9.2" fontWeight="700">
+                    {p.tooltipTitle || `Ngày ${p.ddmm}/2026`}
                   </text>
                   <text x={tipX + 9} y={tipY + 28} fill="#b89eff" fontSize="9">
                     Tài nguyên: {money(p.items)}

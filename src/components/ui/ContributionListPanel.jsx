@@ -10,12 +10,13 @@ import {
 } from 'lucide-react';
 import { RESOURCE_ITEMS } from '../../data/items';
 import { money, sumItems } from '../../utils/formatters';
-import { extractDateInfo, formatIsoToVN } from '../../utils/dateUtils';
+import { extractDateInfo, filterReportsByPeriod, formatIsoToVN } from '../../utils/dateUtils';
 import { exportContributionsCsv } from '../../services/exportService';
 import { getIconUrl } from '../../assets/assetPaths';
 import { usePagination } from '../../hooks/usePagination';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PaginationFooter } from './PaginationFooter';
+import { PeriodFilterBar } from './PeriodFilterBar';
 
 export function ContributionListPanel({
   title = 'Danh Sách Cống Hiến',
@@ -27,9 +28,12 @@ export function ContributionListPanel({
   onDelete,
   pageSize = 10,
   showExport = true,
-  showCreate = true
+  showCreate = true,
+  hidePeriodTabs = false
 }) {
   const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState('all');
+  const [periodOffset, setPeriodOffset] = useState(0);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [showDatePop, setShowDatePop] = useState(false);
@@ -40,14 +44,28 @@ export function ContributionListPanel({
     const pad = v => String(v).padStart(2, '0');
     const toIso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack);
+    setPeriod('all');
     setDateFrom(toIso(start));
     setDateTo(toIso(now));
     setShowDatePop(false);
   };
 
+  const applyNamedPeriod = nextPeriod => {
+    setPeriod(nextPeriod);
+    setPeriodOffset(0);
+    setDateFrom('');
+    setDateTo('');
+    setShowDatePop(false);
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return reports.filter(r => {
+    const baseList =
+      !hidePeriodTabs && period !== 'all'
+        ? filterReportsByPeriod(reports, period, periodOffset)
+        : reports;
+
+    return baseList.filter(r => {
       if (q && !(r.igName + ' ' + r.igId).toLowerCase().includes(q)) return false;
       if (itemFilter !== 'all' && !(Number(r.items?.[itemFilter]) > 0)) return false;
       if (dateFrom || dateTo) {
@@ -59,7 +77,7 @@ export function ContributionListPanel({
       }
       return true;
     });
-  }, [reports, search, itemFilter, dateFrom, dateTo]);
+  }, [reports, hidePeriodTabs, period, periodOffset, search, itemFilter, dateFrom, dateTo]);
 
   const {
     currentPage,
@@ -68,7 +86,15 @@ export function ContributionListPanel({
     totalItems,
     startIdx,
     pageItems: pageRows
-  } = usePagination(filtered, pageSize, [search, itemFilter, dateFrom, dateTo, reports.length]);
+  } = usePagination(filtered, pageSize, [
+    search,
+    period,
+    periodOffset,
+    itemFilter,
+    dateFrom,
+    dateTo,
+    reports.length
+  ]);
 
   const dateDisplay =
     dateFrom && dateTo
@@ -88,6 +114,20 @@ export function ContributionListPanel({
         </div>
 
         <div className="contrib-controls">
+          {!hidePeriodTabs && (
+            <PeriodFilterBar
+              compact
+              period={period}
+              offset={periodOffset}
+              onPeriodChange={next => {
+                setPeriod(next);
+                setDateFrom('');
+                setDateTo('');
+              }}
+              onOffsetChange={setPeriodOffset}
+            />
+          )}
+
           <div className="ctrl-search">
             <Search size={15} />
             <input
@@ -110,16 +150,17 @@ export function ContributionListPanel({
               <div className="date-popover">
                 <div className="date-pop-row">
                   <label>Từ ngày</label>
-                  <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+                  <input type="date" value={dateFrom} onChange={e => { setPeriod('all'); setDateFrom(e.target.value); }} />
                 </div>
                 <div className="date-pop-row">
                   <label>Đến ngày</label>
-                  <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+                  <input type="date" value={dateTo} onChange={e => { setPeriod('all'); setDateTo(e.target.value); }} />
                 </div>
                 <div className="date-pop-presets">
                   <button type="button" onClick={() => applyPresetRange(0)}>Hôm nay</button>
-                  <button type="button" onClick={() => applyPresetRange(6)}>7 ngày gần nhất</button>
-                  <button type="button" onClick={() => { setDateFrom(''); setDateTo(''); setShowDatePop(false); }}>Tất cả</button>
+                  <button type="button" onClick={() => applyNamedPeriod('week')}>Tuần này</button>
+                  <button type="button" onClick={() => applyNamedPeriod('month')}>Tháng này</button>
+                  <button type="button" onClick={() => applyNamedPeriod('all')}>Tất cả</button>
                 </div>
               </div>
             )}
