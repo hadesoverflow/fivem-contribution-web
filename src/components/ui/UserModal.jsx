@@ -6,18 +6,29 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
     igName: initial?.igName || '',
     igId: initial?.igId || '',
     password: '',
-    role: initial?.role || 'User',
+    role: isAdmin ? initial?.role || 'User' : initial?.role || 'User',
     status: initial?.status || 'Active'
   }));
   const [showPass, setShowPass] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
+  const isEditingAdmin = initial?.role === 'Admin';
+
   const handleSubmit = e => {
     e.preventDefault();
     const cleanMomo = String(form.igId || '').trim();
     const cleanName = String(form.igName || '').trim();
-    const safeRole = !isAdmin && form.role === 'Admin' ? 'User' : form.role;
+    const safeRole = isAdmin
+      ? isEditingAdmin
+        ? 'Admin'
+        : form.role === 'Manager'
+          ? 'Manager'
+          : 'User'
+      : initial
+        ? initial.role
+        : 'User';
+
     onSave({
       ...form,
       role: safeRole,
@@ -26,8 +37,6 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
       username: cleanMomo
     });
   };
-
-  const isEditingAdmin = initial?.role === 'Admin';
 
   return (
     <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
@@ -44,8 +53,12 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
 
         <p className="modal-desc">
           {initial
-            ? 'Cập nhật Tên IG, Mã Momo, phân quyền hoặc đặt lại mật khẩu.'
-            : 'Nhập Tên IG, Mã Momo, mật khẩu và chọn vai trò cho thành viên.'}
+            ? isAdmin
+              ? 'Cập nhật Tên IG, Mã Momo, phân quyền hoặc đặt lại mật khẩu.'
+              : 'Cập nhật Tên IG, Mã Momo hoặc đặt lại mật khẩu thành viên.'
+            : isAdmin
+              ? 'Nhập Tên IG, Mã Momo, mật khẩu và chọn vai trò cho thành viên.'
+              : 'Nhập Tên IG, Mã Momo và mật khẩu để tạo tài khoản Member (User).'}
         </p>
 
         <label className="field-label">Tên IG</label>
@@ -69,7 +82,7 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
         <label className="field-label">
           {initial ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu'}
         </label>
-        <div className="input-wrap" style={{ background: '#0b111b', borderColor: '#3a4556' }}>
+        <div className="input-wrap">
           <input
             type={showPass ? 'text' : 'password'}
             required={!initial}
@@ -83,7 +96,7 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
           </button>
         </div>
 
-        {!isEditingAdmin && (
+        {isAdmin && !isEditingAdmin && (
           <>
             <label className="field-label">Vai trò</label>
             <div className="role-choice-grid">
@@ -112,6 +125,22 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
                 </div>
                 {form.role === 'User' && <span className="role-check"><Check size={11} /></span>}
               </button>
+            </div>
+          </>
+        )}
+
+        {!isAdmin && (!initial || initial.role === 'User') && (
+          <>
+            <label className="field-label">Vai trò</label>
+            <div className="role-choice-grid" style={{ gridTemplateColumns: '1fr' }}>
+              <div className="role-choice-card selected user" style={{ cursor: 'default' }}>
+                <UserRound size={17} />
+                <div>
+                  <b>Member (User)</b>
+                  <small>Tài khoản thành viên báo cáo cống hiến</small>
+                </div>
+                <span className="role-check"><Check size={11} /></span>
+              </div>
             </div>
           </>
         )}

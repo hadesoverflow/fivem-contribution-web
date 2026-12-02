@@ -15,6 +15,6 @@ export function authenticateUser(users, momoOrUsername, password) {
   }
   return {
     ok: true,
-    session: { id: user.id, username: user.username, role: user.role }
+    session: { id: user.id, igId: user.igId, username: user.username, role: user.role }
   };
 }

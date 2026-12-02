@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Crown, LockKeyhole, Pencil, Plus, Search, Shield, Trash2, UserRound } from 'lucide-react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
+import { PaginationFooter } from '../components/ui/PaginationFooter';
 import { formatRoleLabel } from '../data/navigation';
+import { usePagination } from '../hooks/usePagination';
 import { useApp } from '../hooks/useApp';
 
 export function UsersPage() {
@@ -17,11 +19,24 @@ export function UsersPage() {
     deleteUser
   } = useApp();
 
-  const filteredUsers = users.filter(u =>
-    (u.igName + ' ' + u.igId + ' ' + u.username + ' ' + formatRoleLabel(u.role))
-      .toLowerCase()
-      .includes(search.toLowerCase())
+  const filteredUsers = useMemo(
+    () =>
+      users.filter(u =>
+        (u.igName + ' ' + u.igId + ' ' + u.username + ' ' + formatRoleLabel(u.role))
+          .toLowerCase()
+          .includes(search.toLowerCase())
+      ),
+    [users, search]
   );
+
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalItems,
+    startIdx,
+    pageItems: pageRows
+  } = usePagination(filteredUsers, 10, [search, users.length]);
 
   return (
     <section className="panel table-panel">
@@ -52,91 +67,110 @@ export function UsersPage() {
       </div>
 
       <div className="table-scroll">
-        <table>
+        <table className="contrib-table">
           <thead>
             <tr>
-              <th>TÊN IG</th>
-              <th>MÃ MOMO</th>
-              <th>VAI TRÒ</th>
-              <th>TRẠNG THÁI</th>
-              <th>NGÀY TẠO</th>
-              <th>THAO TÁC</th>
+              <th className="col-idx">#</th>
+              <th>Tên IG</th>
+              <th>Mã Momo</th>
+              <th>Vai Trò</th>
+              <th>Trạng Thái</th>
+              <th>Ngày Tạo</th>
+              <th>Thao Tác</th>
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.map(u => {
-              const targetIsAdmin = u.role === 'Admin';
-              const canModifyRow = isAdmin || !targetIsAdmin;
-              const canDeleteRow = isAdmin && u.id !== currentUser?.id;
+            {pageRows.length === 0 ? (
+              <tr>
+                <td colSpan="7" className="empty">Không tìm thấy tài khoản phù hợp.</td>
+              </tr>
+            ) : (
+              pageRows.map((u, idx) => {
+                const targetIsAdmin = u.role === 'Admin';
+                const targetIsOtherManager = u.role === 'Manager' && u.id !== currentUser?.id;
+                const canModifyRow = isAdmin || (!targetIsAdmin && !targetIsOtherManager);
+                const canDeleteRow = isAdmin && u.id !== currentUser?.id;
 
-              return (
-                <tr key={u.id}>
-                  <td>
-                    <div className="ig-cell">
-                      <PlayerAvatar name={u.igName} seed={u.igId} />
-                      <b>{u.igName}</b>
-                    </div>
-                  </td>
-                  <td><b className="ig-code">{u.igId}</b></td>
-                  <td>
-                    <span className={'role-pill ' + u.role.toLowerCase()}>
-                      {u.role === 'Admin' ? (
-                        <Crown size={12} />
-                      ) : u.role === 'Manager' ? (
-                        <Shield size={12} />
-                      ) : (
-                        <UserRound size={12} />
-                      )}{' '}
-                      {formatRoleLabel(u.role)}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={'status ' + (u.status === 'Active' ? 'approved' : 'rejected')}>
-                      {u.status === 'Active' ? 'Đang hoạt động' : 'Đã khóa'}
-                    </span>
-                  </td>
-                  <td>{u.created}</td>
-                  <td>
-                    <div className="row-actions">
-                      {canModifyRow ? (
-                        <>
-                          <button
-                            className="action-btn edit-gold"
-                            title="Sửa thông tin"
-                            onClick={() => openEditUser(u)}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          {u.id !== currentUser?.id && (
+                return (
+                  <tr key={u.id}>
+                    <td className="col-idx">{startIdx + idx + 1}</td>
+                    <td>
+                      <div className="ig-cell">
+                        <PlayerAvatar name={u.igName} seed={u.igId} />
+                        <b>{u.igName}</b>
+                      </div>
+                    </td>
+                    <td><b className="ig-code">{u.igId}</b></td>
+                    <td>
+                      <span className={'role-pill ' + u.role.toLowerCase()}>
+                        {u.role === 'Admin' ? (
+                          <Crown size={12} />
+                        ) : u.role === 'Manager' ? (
+                          <Shield size={12} />
+                        ) : (
+                          <UserRound size={12} />
+                        )}{' '}
+                        {formatRoleLabel(u.role)}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={'status ' + (u.status === 'Active' ? 'approved' : 'rejected')}>
+                        {u.status === 'Active' ? 'Đang hoạt động' : 'Đã khóa'}
+                      </span>
+                    </td>
+                    <td>{u.created}</td>
+                    <td>
+                      <div className="row-actions">
+                        {canModifyRow ? (
+                          <>
                             <button
                               className="action-btn edit-gold"
-                              title={u.status === 'Active' ? 'Khóa tài khoản' : 'Mở khóa'}
-                              onClick={() => toggleUserLock(u.id)}
+                              title="Sửa thông tin"
+                              onClick={() => openEditUser(u)}
                             >
-                              <LockKeyhole size={15} />
+                              <Pencil size={15} />
                             </button>
-                          )}
-                          {canDeleteRow && (
-                            <button
-                              className="action-btn danger-red"
-                              title="Xóa tài khoản (Chỉ Admin)"
-                              onClick={() => deleteUser(u.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <span className="muted-dash">Chỉ Admin</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                            {u.id !== currentUser?.id && (
+                              <button
+                                className="action-btn edit-gold"
+                                title={u.status === 'Active' ? 'Khóa tài khoản' : 'Mở khóa'}
+                                onClick={() => toggleUserLock(u.id)}
+                              >
+                                <LockKeyhole size={15} />
+                              </button>
+                            )}
+                            {canDeleteRow && (
+                              <button
+                                className="action-btn danger-red"
+                                title="Xóa tài khoản (Chỉ Admin)"
+                                onClick={() => deleteUser(u.id)}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <span className="muted-dash">Chỉ Admin</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
+
+      <PaginationFooter
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        startIdx={startIdx}
+        pageSize={10}
+        onPageChange={setCurrentPage}
+        label="tài khoản"
+      />
     </section>
   );
 }

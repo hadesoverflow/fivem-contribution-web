@@ -1376,15 +1376,15 @@ body,
 .app-shell {
     min-height: 100vh;
     background:
-        linear-gradient(180deg, rgba(8, 12, 20, 0.56) 0%, rgba(8, 12, 20, 0.68) 100%),
+        linear-gradient(180deg, rgba(8, 12, 20, 0.42) 0%, rgba(8, 12, 20, 0.54) 100%),
         url('/assets/background/Background.png') center / cover no-repeat fixed;
     color: #f2f4f8
 }
 
 .sidebar {
     width: 248px;
-    background: linear-gradient(180deg, #080d18 0%, #080c14 68%, #080c14 100%);
-    border-right: 1px solid #252d3b;
+    background: transparent;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
     padding: 0 14px;
     overflow: hidden
 }
@@ -1394,7 +1394,7 @@ body,
     z-index: 1;
     height: 118px;
     padding: 14px 8px;
-    border-bottom: 1px solid #252c39;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     display: flex;
     align-items: center;
     justify-content: center
@@ -1405,7 +1405,7 @@ body,
     height: 86px;
     object-fit: contain;
     object-position: center;
-    filter: drop-shadow(0 3px 9px #0009)
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.65))
 }
 
 .server-mini {
@@ -1413,10 +1413,11 @@ body,
     z-index: 1;
     margin: 16px 2px 18px;
     padding: 12px;
-    background: linear-gradient(120deg, #141a28, #101520);
-    border: 1px solid #333b4b;
+    background: rgba(12, 18, 29, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
     border-radius: 10px;
-    color: #e9edf5;
+    color: #f2f5fb;
     font-size: 11px;
     font-weight: 700;
     line-height: 1.5
@@ -1425,7 +1426,7 @@ body,
 .server-mini small {
     display: block;
     margin: 4px 0 0 15px;
-    color: #8d9bb1;
+    color: #cbd5e6;
     font-size: 9px;
     letter-spacing: .3px
 }
@@ -1445,7 +1446,8 @@ body,
     z-index: 1;
     font-size: 9px;
     letter-spacing: 1.6px;
-    color: #78869d;
+    color: rgba(226, 232, 240, 0.75);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     margin: 10px 10px 6px
 }
 
@@ -1456,7 +1458,8 @@ body,
     margin: 2px 0;
     border: 1px solid transparent;
     border-radius: 8px;
-    color: #c3ccda;
+    color: #eef2f9;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     font-size: 12px;
     font-weight: 500;
     gap: 12px;
@@ -1464,14 +1467,21 @@ body,
 }
 
 .nav-link svg {
-    color: #a5afbf
+    color: #d8e1f0
+}
+
+.nav-link:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffe08a
 }
 
 .nav-link.active {
-    background: linear-gradient(100deg, #4937198c, #1a1c28);
-    border-color: #946d2c;
-    color: #ffd36e;
-    box-shadow: inset 3px 0 #ffc64e, 0 0 18px #d99b351c
+    background: linear-gradient(100deg, rgba(245, 190, 65, 0.26), rgba(16, 22, 35, 0.48));
+    border-color: rgba(242, 196, 95, 0.68);
+    color: #ffe082;
+    backdrop-filter: blur(8px);
+    box-shadow: inset 3px 0 #ffc64e, 0 4px 16px rgba(0, 0, 0, 0.2)
 }
 
 .nav-link.active svg {
@@ -1479,29 +1489,27 @@ body,
 }
 
 .sidebar-art {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 86px;
-    width: 100%;
-    height: 322px;
-    background: linear-gradient(180deg, #080c14 0%, rgba(8, 12, 20, .78) 13%, rgba(8, 12, 20, .16) 27%, rgba(8, 12, 20, 0) 40%, rgba(8, 12, 20, 0) 86%, rgba(8, 12, 20, .82) 95%, #080c14 100%), url('/assets/branding/sidebar-los-santos.png') center bottom/100% auto no-repeat;
-    opacity: .9;
-    pointer-events: none;
-    z-index: 0
+    display: none
 }
 
 .sidebar-bottom {
     position: relative;
     z-index: 1;
     margin-top: auto;
-    background: #080c14;
+    background: transparent;
     padding: 0 2px 8px
 }
 
 .user-mini {
-    border-top: 1px solid #252c39;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
     padding: 13px 3px 10px
+}
+
+.user-mini button {
+    background: rgba(12, 18, 29, 0.38);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    backdrop-filter: blur(8px)
 }
 
 .user-mini .avatar,
@@ -1512,7 +1520,7 @@ body,
 }
 
 .side-foot {
-    color: #6d788a;
+    color: rgba(215, 224, 238, 0.68);
     font-size: 8px;
     letter-spacing: 1px;
     padding: 6px 2px 4px
@@ -1526,40 +1534,21 @@ body,
 
 .topbar {
     position: relative;
-    overflow: hidden;
+    overflow: visible;
     min-height: 118px;
     margin: 0 -27px 20px;
     padding: 18px 28px 16px 30px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid #343344;
-    background: radial-gradient(ellipse 52% 130% at 54% 70%, rgba(120, 52, 96, .28) 0%, transparent 72%), linear-gradient(90deg, #080c16 0%, #0b1020 48%, #080c16 100%);
-    box-shadow: 0 8px 28px #0005
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    box-shadow: none
 }
 
-.topbar::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: min(100%, 1220px);
-    transform: translateX(-48%);
-    background: url('/assets/branding/header-skyline.png') center 38%/cover no-repeat;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .55) 11%, #000 24%, #000 78%, rgba(0, 0, 0, .55) 90%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, .55) 11%, #000 24%, #000 78%, rgba(0, 0, 0, .55) 90%, transparent 100%);
-    pointer-events: none;
-    z-index: 0
-}
-
+.topbar::before,
 .topbar::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgba(8, 12, 22, .9) 0%, rgba(8, 12, 22, .58) 26%, rgba(10, 14, 26, .12) 48%, rgba(10, 14, 26, .2) 68%, rgba(8, 12, 22, .78) 100%), linear-gradient(180deg, rgba(8, 12, 22, .24) 0%, transparent 34%, transparent 74%, rgba(8, 12, 22, .52) 100%);
-    pointer-events: none;
-    z-index: 0
+    display: none
 }
 
 .topbar>div,
@@ -1569,23 +1558,25 @@ body,
 }
 
 .topbar .eyebrow {
-    color: #e8b74e;
+    color: #ffd56b;
     font-size: 9px;
     letter-spacing: 1.7px;
-    margin-bottom: 5px
+    margin-bottom: 5px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55)
 }
 
 .topbar h1 {
     font-size: 24px;
     letter-spacing: -.55px;
     margin: 0 0 4px;
-    color: #f7f8fc;
-    text-shadow: 0 2px 8px #000
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55)
 }
 
 .topbar p {
     font-size: 11px;
-    color: #b7c0ce;
+    color: #dce4f2;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
     margin: 0
 }
 
@@ -1596,9 +1587,10 @@ body,
 .server-status {
     min-width: 190px;
     padding: 9px 13px 8px;
-    border: 1px solid #485064;
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 9px;
-    background: #0b101bdc;
+    background: rgba(12, 18, 29, 0.38);
+    backdrop-filter: blur(8px);
     display: grid;
     grid-template-columns: 10px 1fr;
     align-items: center;
@@ -1614,7 +1606,7 @@ body,
 
 .server-status small {
     grid-column: 2;
-    color: #aab5c6;
+    color: #cbd5e6;
     font-size: 9px;
     margin-top: 3px
 }
@@ -1629,8 +1621,9 @@ body,
 }
 
 .profile-chip {
-    background: #0b101bd9;
-    border: 1px solid #424a5b;
+    background: rgba(12, 18, 29, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
     border-radius: 10px;
     padding: 7px 10px
 }
@@ -1645,9 +1638,10 @@ body,
 }
 
 .icon-btn {
-    background: #101725;
-    border-color: #3a4353;
-    color: #d8dfeb
+    background: rgba(12, 18, 29, 0.38);
+    border-color: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+    color: #e2e8f0
 }
 
 .stats-grid {
@@ -3955,8 +3949,9 @@ td {
     height: 38px;
     padding: 0 12px;
     border-radius: 9px;
-    border: 1px solid #3c4659;
-    background: rgba(12, 18, 29, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(12, 18, 29, 0.38);
+    backdrop-filter: blur(8px);
     color: #d7e0ee;
     font-size: 11px;
     font-weight: 700;
@@ -4007,8 +4002,9 @@ td {
     width: 34px;
     height: 38px;
     border-radius: 9px;
-    border: 1px solid #3c4659;
-    background: rgba(12, 18, 29, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(12, 18, 29, 0.38);
+    backdrop-filter: blur(8px);
     color: #cbd5e6;
     display: grid;
     place-items: center;

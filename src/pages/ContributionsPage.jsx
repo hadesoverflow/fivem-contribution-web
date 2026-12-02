@@ -21,7 +21,7 @@ export function ContributionsPage() {
       onOpenCreate={openCreateReport}
       onEdit={openEditReport}
       onDelete={deleteReport}
-      pageSize={8}
+      pageSize={10}
     />
   );
 }

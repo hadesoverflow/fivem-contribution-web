@@ -4,15 +4,17 @@ import { RESOURCE_ITEMS } from '../data/items';
 import { computeLeaderboard } from '../services/contributionService';
 import { money } from '../utils/formatters';
 import { getIconUrl } from '../assets/assetPaths';
+import { usePagination } from '../hooks/usePagination';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { ResourceTile } from '../components/ui/ResourceTile';
+import { PaginationFooter } from '../components/ui/PaginationFooter';
 import { useApp } from '../hooks/useApp';
 
 export function LeaderboardPage() {
   const { users, reports, currentUser } = useApp();
   const [metric, setMetric] = useState('score');
   const [period, setPeriod] = useState('all');
-  const [scope, setScope] = useState('top5');
+  const [scope, setScope] = useState('all');
   const [query, setQuery] = useState('');
   const [detailMember, setDetailMember] = useState(null);
 
@@ -29,6 +31,15 @@ export function LeaderboardPage() {
     if (q) return ranked.filter(m => (m.igName + ' ' + m.igId).toLowerCase().includes(q));
     return scope === 'top5' ? ranked.slice(0, 5) : ranked;
   }, [ranked, query, scope]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalItems,
+    startIdx,
+    pageItems: pageRows
+  } = usePagination(visibleList, 10, [metric, period, scope, query, ranked.length]);
 
   const rankIcon = r => (r === 1 ? '👑' : r === 2 ? '🥈' : r === 3 ? '🥉' : r === 4 ? '🏅' : '🎖️');
 
@@ -118,17 +129,17 @@ export function LeaderboardPage() {
             <div className="rank-metric-tabs">
               <button
                 type="button"
-                className={'metric-tab ' + (scope === 'top5' ? 'active' : '')}
-                onClick={() => setScope('top5')}
-              >
-                Top 5
-              </button>
-              <button
-                type="button"
                 className={'metric-tab ' + (scope === 'all' ? 'active' : '')}
                 onClick={() => setScope('all')}
               >
                 Tất cả ({ranked.length})
+              </button>
+              <button
+                type="button"
+                className={'metric-tab ' + (scope === 'top5' ? 'active' : '')}
+                onClick={() => setScope('top5')}
+              >
+                Top 5
               </button>
             </div>
 
@@ -187,69 +198,81 @@ export function LeaderboardPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleList.length === 0 ? (
+              {pageRows.length === 0 ? (
                 <tr>
                   <td colSpan="10" className="empty">Chưa có dữ liệu xếp hạng cống hiến nào.</td>
                 </tr>
-              ) : visibleList.map(m => {
-                const topItems = m.topItems.slice(0, 4);
-                return (
-                  <tr key={m.userId} className={m.userId === currentUser.id ? 'me-row' : ''}>
-                    <td className="col-center">
-                      <span className={`rank-pill r-${m.rank <= 5 ? m.rank : 'other'}`}>
-                        {m.rank <= 5 ? `${rankIcon(m.rank)} ${m.rank}` : `#${m.rank}`}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="ig-cell">
-                        <PlayerAvatar name={m.igName} seed={m.igId} size={28} />
-                        <b>{m.igName}</b>
-                        {m.userId === currentUser.id && <span className="you-tag">Bạn</span>}
-                      </div>
-                    </td>
-                    <td><b className="ig-code">{m.igId}</b></td>
-                    <td>
-                      <div className="contrib-chips compact-chips">
-                        {topItems.length === 0 ? (
-                          <span className="muted-dash">—</span>
-                        ) : (
-                          topItems.map(i => (
-                            <span className="contrib-chip" key={i.key} title={i.name}>
-                              <img src={getIconUrl(i.asset)} alt={i.name} />
-                              <b>{money(m.itemBreakdown[i.key])}</b>
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </td>
-                    <td className="col-center">{m.reportCount}</td>
-                    <td className="col-center"><b className="total-qty">{money(m.totalItems)}</b></td>
-                    <td className="gold-text">$ {money(m.totalCash)}</td>
-                    <td className="col-center"><b className="score-text">{money(m.score)}</b></td>
-                    <td style={{ minWidth: 128 }}>
-                      <div className="share-bar-wrap">
-                        <div className="share-bar-track">
-                          <div className="share-bar-fill" style={{ width: `${Math.min(100, Math.max(4, m.share))}%` }} />
+              ) : (
+                pageRows.map(m => {
+                  const topItems = m.topItems.slice(0, 4);
+                  return (
+                    <tr key={m.userId} className={m.userId === currentUser.id ? 'me-row' : ''}>
+                      <td className="col-center">
+                        <span className={`rank-pill r-${m.rank <= 5 ? m.rank : 'other'}`}>
+                          {m.rank <= 5 ? `${rankIcon(m.rank)} ${m.rank}` : `#${m.rank}`}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="ig-cell">
+                          <PlayerAvatar name={m.igName} seed={m.igId} size={28} />
+                          <b>{m.igName}</b>
+                          {m.userId === currentUser.id && <span className="you-tag">Bạn</span>}
                         </div>
-                        <span>{m.share}%</span>
-                      </div>
-                    </td>
-                    <td className="col-center">
-                      <button
-                        type="button"
-                        className="action-btn edit-gold"
-                        title="Xem chi tiết đóng góp"
-                        onClick={() => setDetailMember(m)}
-                      >
-                        <Eye size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                      <td><b className="ig-code">{m.igId}</b></td>
+                      <td>
+                        <div className="contrib-chips compact-chips">
+                          {topItems.length === 0 ? (
+                            <span className="muted-dash">—</span>
+                          ) : (
+                            topItems.map(i => (
+                              <span className="contrib-chip" key={i.key} title={i.name}>
+                                <img src={getIconUrl(i.asset)} alt={i.name} />
+                                <b>{money(m.itemBreakdown[i.key])}</b>
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </td>
+                      <td className="col-center">{m.reportCount}</td>
+                      <td className="col-center"><b className="total-qty">{money(m.totalItems)}</b></td>
+                      <td className="gold-text">$ {money(m.totalCash)}</td>
+                      <td className="col-center"><b className="score-text">{money(m.score)}</b></td>
+                      <td style={{ minWidth: 128 }}>
+                        <div className="share-bar-wrap">
+                          <div className="share-bar-track">
+                            <div className="share-bar-fill" style={{ width: `${Math.min(100, Math.max(4, m.share))}%` }} />
+                          </div>
+                          <span>{m.share}%</span>
+                        </div>
+                      </td>
+                      <td className="col-center">
+                        <button
+                          type="button"
+                          className="action-btn edit-gold"
+                          title="Xem chi tiết đóng góp"
+                          onClick={() => setDetailMember(m)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
+
+        <PaginationFooter
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIdx={startIdx}
+          pageSize={10}
+          onPageChange={setCurrentPage}
+          label="thành viên"
+        />
       </section>
 
       {detailMember && (

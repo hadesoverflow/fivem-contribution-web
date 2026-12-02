@@ -21,7 +21,9 @@ export function HistoryPage() {
       onOpenCreate={openCreateReport}
       onEdit={openEditReport}
       onDelete={deleteReport}
-      pageSize={8}
+      pageSize={10}
+      showExport={false}
+      showCreate={false}
     />
   );
 }

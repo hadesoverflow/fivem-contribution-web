@@ -6,6 +6,7 @@ import { authenticateUser } from '../services/authService';
 import { createReportRecord } from '../services/contributionService';
 import { parseContributionsFromCsvText } from '../services/excelImportService';
 import { initialUsers } from '../data/initialUsers';
+import { toSheetUser, fromSheetUser } from '../utils/sheetUserMapper';
 import { useToast } from '../hooks/useToast';
 import { useContributionStats } from '../hooks/useContributionStats';
 
@@ -84,24 +85,38 @@ export function AppProvider({ children }) {
         if (data.isEmpty || hasOnlyOldDemoUsers) {
           localStorage.setItem('fm_cleaned_sheet_demo_users_v1', '1');
           await googleSheetApi.postAction(
-            { action: 'seedAll', users: initialUsers, reports: [] },
+            { action: 'seedAll', users: initialUsers.map(toSheetUser), reports: [] },
             targetUrl
           );
           dispatch(appActions.hydrateRemoteData({ users: initialUsers, reports: [] }));
         } else {
-          const localRoleById = new Map(
-            contributionApi.getUsers().map(u => [Number(u.id), u.role])
+          const needsMigrationCheck = !localStorage.getItem('fm_migrated_mgr_prefix_v1');
+          const localManagers = needsMigrationCheck
+            ? contributionApi.getUsers().filter(u => u.role === 'Manager')
+            : [];
+          const localManagersById = new Set(localManagers.map(u => Number(u.id)));
+          const localManagersByMomo = new Set(
+            localManagers.map(u => String(u.igId || '').trim().toLowerCase()).filter(Boolean)
           );
+
+          const usersToBackfill = [];
           const mergedUsers = data.users?.length
-            ? data.users.map(u => ({
-                ...u,
-                role:
-                  u.role === 'Admin' || u.role === 'Manager'
-                    ? u.role
-                    : localRoleById.get(Number(u.id)) === 'Manager'
-                      ? 'Manager'
-                      : u.role
-              }))
+            ? data.users.map(raw => {
+                const parsed = fromSheetUser(raw);
+                const momoKey = String(parsed.igId || '').trim().toLowerCase();
+                if (
+                  needsMigrationCheck &&
+                  !parsed.hasSheetManagerMarker &&
+                  parsed.role !== 'Admin' &&
+                  (localManagersById.has(Number(parsed.id)) ||
+                    (momoKey && localManagersByMomo.has(momoKey)))
+                ) {
+                  parsed.role = 'Manager';
+                  usersToBackfill.push({ ...parsed });
+                }
+                delete parsed.hasSheetManagerMarker;
+                return parsed;
+              })
             : undefined;
 
           dispatch(
@@ -112,6 +127,25 @@ export function AppProvider({ children }) {
               weaponLogs: Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined
             })
           );
+
+          if (needsMigrationCheck && Array.isArray(data.users)) {
+            if (usersToBackfill.length > 0) {
+              Promise.all(
+                usersToBackfill.map(u => {
+                  const clean = { ...u };
+                  delete clean.hasSheetManagerMarker;
+                  return googleSheetApi.postAction(
+                    { action: 'saveUser', user: toSheetUser(clean) },
+                    targetUrl
+                  );
+                })
+              )
+                .then(() => localStorage.setItem('fm_migrated_mgr_prefix_v1', '1'))
+                .catch(() => {});
+            } else {
+              localStorage.setItem('fm_migrated_mgr_prefix_v1', '1');
+            }
+          }
         }
         setSheetStatus('connected');
         setSheetError('');
@@ -145,7 +179,14 @@ export function AppProvider({ children }) {
     return () => clearInterval(interval);
   }, [sheetUrl, syncFromSheet]);
 
-  const currentUser = state.users.find(u => u.id === state.session?.id) || null;
+  const currentUser =
+    state.users.find(u => Number(u.id) === Number(state.session?.id)) ||
+    state.users.find(
+      u =>
+        state.session?.igId &&
+        String(u.igId || '').trim().toLowerCase() === String(state.session.igId).trim().toLowerCase()
+    ) ||
+    null;
   const stats = useContributionStats(state.reports, currentUser);
 
   const login = (username, password) => {
@@ -179,6 +220,10 @@ export function AppProvider({ children }) {
   const openEditUser = user => {
     if (!stats.isAdmin && user.role === 'Admin') {
       notify('Quản Lý không thể chỉnh sửa tài khoản Admin.');
+      return;
+    }
+    if (!stats.isAdmin && user.role === 'Manager' && user.id !== currentUser?.id) {
+      notify('Chỉ Admin mới có quyền chỉnh sửa tài khoản Quản Lý khác.');
       return;
     }
     setEditing({ ...user, type: 'user' });
@@ -257,9 +302,18 @@ export function AppProvider({ children }) {
         notify('Quản Lý không thể chỉnh sửa tài khoản Admin.');
         return;
       }
+      const nextRole = stats.isAdmin
+        ? editing.role === 'Admin'
+          ? 'Admin'
+          : data.role === 'Manager'
+            ? 'Manager'
+            : 'User'
+        : editing.role;
+
       const updatedUser = {
         ...editing,
         ...data,
+        role: nextRole,
         igId: cleanMomo,
         username: editing.username === 'admin' && cleanMomo === '1000' ? 'admin' : cleanMomo,
         password: data.password || editing.password
@@ -268,25 +322,27 @@ export function AppProvider({ children }) {
       dispatch(
         appActions.updateUser(editing.id, {
           ...data,
+          role: nextRole,
           igId: cleanMomo,
           username: updatedUser.username
         })
       );
       notify('Đã cập nhật tài khoản');
-      pushToSheet({ action: 'saveUser', user: updatedUser });
+      pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
     } else {
+      const nextRole = stats.isAdmin && data.role === 'Manager' ? 'Manager' : 'User';
       const newUser = {
         ...data,
         igId: cleanMomo,
         username: cleanMomo,
-        role: !stats.isAdmin && data.role === 'Admin' ? 'User' : data.role || 'User',
+        role: nextRole,
         status: data.status || 'Active',
         id: Date.now(),
         created: new Date().toLocaleDateString('vi-VN')
       };
       dispatch(appActions.addUser(newUser));
       notify('Đã tạo tài khoản thành viên');
-      pushToSheet({ action: 'saveUser', user: newUser });
+      pushToSheet({ action: 'saveUser', user: toSheetUser(newUser) });
     }
     closeModal();
   };
@@ -294,13 +350,13 @@ export function AppProvider({ children }) {
   const toggleUserLock = id => {
     const target = state.users.find(u => u.id === id);
     if (!target) return;
-    if (!stats.isAdmin && target.role === 'Admin') {
-      notify('Quản Lý không có quyền khóa tài khoản Admin.');
+    if (!stats.isAdmin && (target.role === 'Admin' || target.role === 'Manager')) {
+      notify('Chỉ Admin mới có quyền khóa tài khoản Quản Lý hoặc Admin.');
       return;
     }
     dispatch(appActions.toggleUserStatus(id));
     const nextStatus = target.status === 'Active' ? 'Locked' : 'Active';
-    pushToSheet({ action: 'saveUser', user: { ...target, status: nextStatus } });
+    pushToSheet({ action: 'saveUser', user: toSheetUser({ ...target, status: nextStatus }) });
   };
 
   const deleteUser = id => {
@@ -382,7 +438,7 @@ export function AppProvider({ children }) {
     try {
       await googleSheetApi.postAction({
         action: 'seedAll',
-        users: state.users,
+        users: state.users.map(toSheetUser),
         reports: state.reports
       });
       setSheetStatus('connected');

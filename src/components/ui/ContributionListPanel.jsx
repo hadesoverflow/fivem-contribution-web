@@ -1,10 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowDownToLine,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Pencil,
   Plus,
   Search,
@@ -13,10 +11,11 @@ import {
 import { RESOURCE_ITEMS } from '../../data/items';
 import { money, sumItems } from '../../utils/formatters';
 import { extractDateInfo, formatIsoToVN } from '../../utils/dateUtils';
-import { getPageNumbers } from '../../utils/pagination';
 import { exportContributionsCsv } from '../../services/exportService';
 import { getIconUrl } from '../../assets/assetPaths';
+import { usePagination } from '../../hooks/usePagination';
 import { PlayerAvatar } from './PlayerAvatar';
+import { PaginationFooter } from './PaginationFooter';
 
 export function ContributionListPanel({
   title = 'Danh Sách Cống Hiến',
@@ -26,14 +25,15 @@ export function ContributionListPanel({
   onOpenCreate,
   onEdit,
   onDelete,
-  pageSize = 5
+  pageSize = 10,
+  showExport = true,
+  showCreate = true
 }) {
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [showDatePop, setShowDatePop] = useState(false);
   const [itemFilter, setItemFilter] = useState('all');
-  const [currentPage, setCurrentPage] = useState(1);
 
   const applyPresetRange = daysBack => {
     const now = new Date();
@@ -61,15 +61,14 @@ export function ContributionListPanel({
     });
   }, [reports, search, itemFilter, dateFrom, dateTo]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, itemFilter, dateFrom, dateTo, reports.length]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIdx = (safePage - 1) * pageSize;
-  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
-  const pageNums = getPageNumbers(safePage, totalPages);
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalItems,
+    startIdx,
+    pageItems: pageRows
+  } = usePagination(filtered, pageSize, [search, itemFilter, dateFrom, dateTo, reports.length]);
 
   const dateDisplay =
     dateFrom && dateTo
@@ -136,13 +135,17 @@ export function ContributionListPanel({
             <ChevronDown size={15} />
           </div>
 
-          <button type="button" className="btn btn-excel" onClick={() => exportContributionsCsv(filtered)}>
-            <ArrowDownToLine size={15} /> Xuất Excel
-          </button>
+          {showExport && (
+            <button type="button" className="btn btn-excel" onClick={() => exportContributionsCsv(filtered)}>
+              <ArrowDownToLine size={15} /> Xuất Excel
+            </button>
+          )}
 
-          <button type="button" className="btn btn-primary btn-add-report" onClick={onOpenCreate}>
-            <Plus size={16} /> Thêm Báo Cáo
-          </button>
+          {showCreate && (
+            <button type="button" className="btn btn-primary btn-add-report" onClick={onOpenCreate}>
+              <Plus size={16} /> Thêm Báo Cáo
+            </button>
+          )}
         </div>
       </div>
 
@@ -216,48 +219,15 @@ export function ContributionListPanel({
         </table>
       </div>
 
-      <div className="contrib-footer">
-        <div className="record-summary">
-          {filtered.length === 0
-            ? 'Hiển thị 0 bản ghi'
-            : `Hiển thị ${startIdx + 1} – ${Math.min(startIdx + pageSize, filtered.length)} của ${filtered.length} bản ghi`}
-        </div>
-
-        <div className="pagination">
-          <button
-            type="button"
-            className="page-btn nav-arrow"
-            disabled={safePage <= 1}
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            aria-label="Trang trước"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          {pageNums.map((num, idx) =>
-            num === '...' ? (
-              <span key={`dots-${idx}`} className="page-dots">...</span>
-            ) : (
-              <button
-                key={num}
-                type="button"
-                className={'page-btn ' + (safePage === num ? 'active' : '')}
-                onClick={() => setCurrentPage(num)}
-              >
-                {num}
-              </button>
-            )
-          )}
-          <button
-            type="button"
-            className="page-btn nav-arrow"
-            disabled={safePage >= totalPages}
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            aria-label="Trang sau"
-          >
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </div>
+      <PaginationFooter
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        startIdx={startIdx}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        label="bản ghi"
+      />
     </section>
   );
 }

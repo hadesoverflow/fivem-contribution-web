@@ -16,6 +16,8 @@ import { money } from '../utils/formatters';
 import { formatNowVN } from '../utils/dateUtils';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { WeaponIcon } from '../components/ui/WeaponIcon';
+import { PaginationFooter } from '../components/ui/PaginationFooter';
+import { usePagination } from '../hooks/usePagination';
 import { useApp } from '../hooks/useApp';
 
 export function WeaponsPage() {
@@ -53,6 +55,15 @@ export function WeaponsPage() {
       return true;
     });
   }, [visibleLogs, weaponFilter, statusFilter, query]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalItems,
+    startIdx,
+    pageItems: pageRows
+  } = usePagination(filteredLogs, 10, [weaponFilter, statusFilter, query, visibleLogs.length]);
 
   const summaryByWeapon = useMemo(() => {
     const map = {};
@@ -220,18 +231,18 @@ export function WeaponsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredLogs.length === 0 ? (
+              {pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={isStaff ? 10 : 9} className="empty">
                     Chưa có bản ghi cấp phát vũ khí nào.
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log, idx) => {
+                pageRows.map((log, idx) => {
                   const weaponObj = WEAPONS.find(w => w.key === log.weaponKey) || WEAPONS[0];
                   return (
                     <tr key={log.id}>
-                      <td className="col-idx">{idx + 1}</td>
+                      <td className="col-idx">{startIdx + idx + 1}</td>
                       <td><b className="ig-code">{log.igId}</b></td>
                       <td>
                         <div className="ig-cell">
@@ -310,6 +321,16 @@ export function WeaponsPage() {
             </tbody>
           </table>
         </div>
+
+        <PaginationFooter
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          startIdx={startIdx}
+          pageSize={10}
+          onPageChange={setCurrentPage}
+          label="bản ghi"
+        />
       </section>
 
       {issueModalWeapon && (

@@ -12,7 +12,7 @@ export function DashboardPage() {
   const {
     users,
     currentUser,
-    isStaff,
+    isAdmin,
     myReports,
     visibleReports,
     totalCash,
@@ -26,7 +26,9 @@ export function DashboardPage() {
     deleteReport
   } = useApp();
 
-  const statCards = isStaff
+  const dashboardReports = isAdmin ? visibleReports : myReports;
+
+  const statCards = isAdmin
     ? [
         { label: 'Tổng Người Cống Hiến', value: users.length, sub: 'Thành viên trên hệ thống', asset: 'user-group.png' },
         { label: 'Tổng Tài Nguyên', value: money(totalResourceUnits), sub: 'Đơn vị tài nguyên đã đóng góp', asset: 'resource-crate.png' },
@@ -41,7 +43,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <section className={'stats-grid ' + (isStaff ? 'cols-4' : 'cols-3')}>
+      <section className={'stats-grid ' + (isAdmin ? 'cols-4' : 'cols-3')}>
         {statCards.map(card => (
           <StatCard
             key={card.label}
@@ -55,25 +57,25 @@ export function DashboardPage() {
 
       <section className="dashboard-grid">
         <ContributionChart
-          reports={visibleReports}
+          reports={dashboardReports}
           baselineReports={initialReports}
-          isPersonal={!isStaff}
+          isPersonal={!isAdmin}
         />
 
         <div className="panel resource-panel">
           <div className="panel-head">
             <div>
-              <h2>{isStaff ? 'Tổng Hợp Tài Nguyên' : 'Tổng Hợp Tài Nguyên Của Tôi'}</h2>
-              <p>{isStaff ? 'Toàn bộ tài nguyên đã được đóng góp' : 'Chỉ tính tài nguyên từ tài khoản của bạn'}</p>
+              <h2>{isAdmin ? 'Tổng Hợp Tài Nguyên' : 'Tổng Hợp Tài Nguyên Của Tôi'}</h2>
+              <p>{isAdmin ? 'Toàn bộ tài nguyên đã được đóng góp' : 'Chỉ tính tài nguyên từ tài khoản của bạn'}</p>
             </div>
             <Boxes size={19} />
           </div>
           <div className="resource-grid">
             {resourceTiles.map(it => {
               const val = it.isCash
-                ? '$ ' + money(isStaff ? totalCash : myTotalCash)
+                ? '$ ' + money(isAdmin ? totalCash : myTotalCash)
                 : money(
-                    isStaff
+                    isAdmin
                       ? it.amount
                       : myReports.reduce((s, r) => s + (Number(r.items?.[it.key]) || 0), 0)
                   );
@@ -84,14 +86,14 @@ export function DashboardPage() {
       </section>
 
       <ContributionListPanel
-        title={isStaff ? 'Danh Sách Cống Hiến' : 'Danh Sách Cống Hiến Của Tôi'}
-        reports={visibleReports}
-        isAdmin={isStaff}
+        title={isAdmin ? 'Danh Sách Cống Hiến' : 'Danh Sách Cống Hiến Của Tôi'}
+        reports={dashboardReports}
+        isAdmin={isAdmin}
         currentUserId={currentUser.id}
         onOpenCreate={openCreateReport}
         onEdit={openEditReport}
         onDelete={deleteReport}
-        pageSize={5}
+        pageSize={10}
       />
     </>
   );

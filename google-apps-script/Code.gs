@@ -1,5 +1,7 @@
 const SHEET_REPORTS = 'Reports';
 const SHEET_USERS = 'Users';
+const SHEET_WEAPONS = 'Weapons';
+const SHEET_WEAPON_STOCK = 'WeaponStock';
 
 const REPORT_HEADERS = [
   'ID', 'UserID', 'Mã IG', 'Tên IG',
@@ -11,6 +13,12 @@ const REPORT_HEADERS = [
 const USER_HEADERS = [
   'ID', 'Username', 'Password', 'Mã IG', 'Tên IG', 'Vai Trò', 'Trạng Thái', 'Ngày Tạo'
 ];
+
+const WEAPON_LOG_HEADERS = [
+  'ID', 'UserID', 'Mã Momo', 'Tên IG', 'Loại Vũ Khí', 'Số Lượng', 'Trạng Thái', 'Người Cấp', 'Thời Gian', 'Ghi Chú'
+];
+
+const WEAPON_STOCK_HEADERS = ['Cờ Lê', 'Machete'];
 
 const ITEM_KEYS = [
   'flower', 'leafFlower', 'papaya', 'papayaLeaf',
@@ -51,21 +59,27 @@ function readAllUsers(sheet) {
   const users = [];
   for (let i = 0; i < display.length; i++) {
     const r = display[i];
-    const username = String(r[1] || '').trim();
+    const rawUsername = String(r[1] || '').trim();
+    const hasMgrPrefix = rawUsername.toLowerCase().indexOf('mgr:') === 0;
+    const cleanUsername = hasMgrPrefix ? rawUsername.slice(4).trim() : rawUsername;
     const igName = String(r[4] || '').trim();
-    if (!username && !igName) continue;
+    if (!cleanUsername && !igName) continue;
+    const roleCell = String(r[5] || '').trim();
+    const roleLower = roleCell.toLowerCase();
+    const resolvedRole =
+      roleCell === 'Admin' || roleLower === 'admin'
+        ? 'Admin'
+        : roleCell === 'Manager' || roleLower === 'manager' || roleLower === 'quản lý' || hasMgrPrefix
+          ? 'Manager'
+          : 'User';
+
     users.push({
       id: Number(r[0]) || i + 1,
-      username: username || igName.toLowerCase().replace(/\s+/g, ''),
+      username: rawUsername || igName.toLowerCase().replace(/\s+/g, ''),
       password: String(r[2] || 'user123'),
       igId: String(r[3] || String(1000 + i + 1)).trim(),
-      igName: igName || username,
-      role:
-        String(r[5] || 'User').trim() === 'Admin'
-          ? 'Admin'
-          : String(r[5] || '').trim() === 'Manager'
-            ? 'Manager'
-            : 'User',
+      igName: igName || cleanUsername,
+      role: resolvedRole,
       status: String(r[6] || 'Active').trim() === 'Locked' ? 'Locked' : 'Active',
       created: String(r[7] || '01/11/2026').trim()
     });
@@ -117,6 +131,39 @@ function readAllReports(sheet, users) {
   return reports;
 }
 
+function readWeaponStock(sheet) {
+  if (sheet.getLastRow() <= 1) return { wrench: 0, machete: 0 };
+  const row = sheet.getRange(2, 1, 1, 2).getValues()[0];
+  return {
+    wrench: Math.max(0, Number(row[0]) || 0),
+    machete: Math.max(0, Number(row[1]) || 0)
+  };
+}
+
+function readWeaponLogs(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+  const display = sheet.getRange(2, 1, lastRow - 1, WEAPON_LOG_HEADERS.length).getDisplayValues();
+  const logs = [];
+  for (let i = 0; i < display.length; i++) {
+    const r = display[i];
+    if (!r[0] && !r[2] && !r[3]) continue;
+    logs.push({
+      id: Number(r[0]) || Date.now() + i,
+      userId: Number(r[1]) || 0,
+      igId: String(r[2] || '').trim(),
+      igName: String(r[3] || '').trim(),
+      weaponKey: String(r[4] || '').trim() === 'machete' ? 'machete' : 'wrench',
+      qty: Math.max(1, Number(r[5]) || 1),
+      status: String(r[6] || 'Holding').trim(),
+      issuedBy: String(r[7] || '').trim(),
+      date: String(r[8] || '').trim(),
+      note: String(r[9] || '').trim()
+    });
+  }
+  return logs;
+}
+
 function reportToRow(r) {
   const items = r.items || {};
   const qtys = ITEM_KEYS.map(function (k) { return Number(items[k]) || 0; });
@@ -133,6 +180,15 @@ function userToRow(u) {
     u.id, String(u.username || ''), String(u.password || ''),
     "'" + String(u.igId || ''), String(u.igName || ''),
     String(u.role || 'User'), String(u.status || 'Active'), "'" + String(u.created || '')
+  ];
+}
+
+function weaponLogToRow(w) {
+  return [
+    w.id, w.userId || '', "'" + String(w.igId || ''), String(w.igName || ''),
+    String(w.weaponKey || 'wrench'), Number(w.qty) || 1,
+    String(w.status || 'Holding'), String(w.issuedBy || ''),
+    "'" + String(w.date || ''), String(w.note || '')
   ];
 }
 
@@ -156,15 +212,21 @@ function doGet() {
     const ss = getSpreadsheet();
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
+    const weaponSheet = ensureSheet(ss, SHEET_WEAPONS, WEAPON_LOG_HEADERS);
+    const stockSheet = ensureSheet(ss, SHEET_WEAPON_STOCK, WEAPON_STOCK_HEADERS);
     const users = readAllUsers(userSheet);
     const reports = readAllReports(reportSheet, users);
+    const weaponLogs = readWeaponLogs(weaponSheet);
+    const weaponStock = readWeaponStock(stockSheet);
     return jsonResponse({
       ok: true,
       sheetName: ss.getName(),
       sheetFileUrl: ss.getUrl(),
       isEmpty: users.length === 0 && reports.length === 0,
       users: users,
-      reports: reports
+      reports: reports,
+      weaponStock: weaponStock,
+      weaponLogs: weaponLogs
     });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err.message || err) });
@@ -180,6 +242,8 @@ function doPost(e) {
     const ss = getSpreadsheet();
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
+    const weaponSheet = ensureSheet(ss, SHEET_WEAPONS, WEAPON_LOG_HEADERS);
+    const stockSheet = ensureSheet(ss, SHEET_WEAPON_STOCK, WEAPON_STOCK_HEADERS);
 
     if (action === 'addReport') {
       reportSheet.insertRowBefore(2);
@@ -222,6 +286,48 @@ function doPost(e) {
     if (action === 'deleteUser') {
       const rowIdx = findRowById(userSheet, payload.id);
       if (rowIdx > 0) userSheet.deleteRow(rowIdx);
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'saveWeaponStock') {
+      const st = payload.weaponStock || {};
+      stockSheet.getRange(2, 1, 1, 2).setValues([[Number(st.wrench) || 0, Number(st.machete) || 0]]);
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'addWeaponLog') {
+      const log = payload.log;
+      weaponSheet.insertRowBefore(2);
+      weaponSheet.getRange(2, 1, 1, WEAPON_LOG_HEADERS.length).setValues([weaponLogToRow(log)]);
+      weaponSheet.getRange(2, 1, 1, WEAPON_LOG_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
+      const curStock = readWeaponStock(stockSheet);
+      const key = log.weaponKey === 'machete' ? 'machete' : 'wrench';
+      curStock[key] = Math.max(0, (Number(curStock[key]) || 0) - (Number(log.qty) || 1));
+      stockSheet.getRange(2, 1, 1, 2).setValues([[curStock.wrench, curStock.machete]]);
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'updateWeaponLogStatus') {
+      const rowIdx = findRowById(weaponSheet, payload.id);
+      if (rowIdx > 0) {
+        const curRow = weaponSheet.getRange(rowIdx, 1, 1, WEAPON_LOG_HEADERS.length).getDisplayValues()[0];
+        const prevStatus = String(curRow[6] || 'Holding').trim();
+        const nextStatus = String(payload.status || 'Holding').trim();
+        const wKey = String(curRow[4] || '').trim() === 'machete' ? 'machete' : 'wrench';
+        const qty = Math.max(1, Number(curRow[5]) || 1);
+        if (prevStatus !== nextStatus) {
+          const curStock = readWeaponStock(stockSheet);
+          if (prevStatus === 'Holding' && nextStatus === 'Returned') {
+            curStock[wKey] = (Number(curStock[wKey]) || 0) + qty;
+          } else if (prevStatus === 'Returned' && nextStatus === 'Holding') {
+            curStock[wKey] = Math.max(0, (Number(curStock[wKey]) || 0) - qty);
+          }
+          stockSheet.getRange(2, 1, 1, 2).setValues([[curStock.wrench, curStock.machete]]);
+          weaponSheet.getRange(rowIdx, 7).setValue(nextStatus);
+        }
+      }
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'deleteWeaponLog') {
+      const rowIdx = findRowById(weaponSheet, payload.id);
+      if (rowIdx > 0) weaponSheet.deleteRow(rowIdx);
       return jsonResponse({ ok: true });
     }
     if (action === 'seedAll') {

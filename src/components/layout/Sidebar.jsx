@@ -13,9 +13,6 @@ export function Sidebar() {
       <div className="brand">
         <img className="brand-logo" src={BRANDING_ASSETS.logo} alt="FiveM RP" />
       </div>
-      <div className="server-mini">
-        <span className="online-dot" /> Cửu Long Thành Trại RP <small>ONLINE · 128/256</small>
-      </div>
       <div className="nav-label">MENU CHÍNH</div>
       {nav.map(([key, label, Icon]) => (
         <button

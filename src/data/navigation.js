@@ -45,9 +45,9 @@ export function formatRoleLabel(role) {
   return 'Member (User)';
 }
 
-export function getPageTitle(page, isStaff) {
+export function getPageTitle(page, isStaff, isAdmin = false) {
   return ({
-    dashboard: isStaff ? 'Tổng Quan' : 'Tổng Quan Của Tôi',
+    dashboard: isAdmin ? 'Tổng Quan' : 'Tổng Quan Của Tôi',
     contributions: 'Báo Cáo Cống Hiến',
     myreports: 'Báo Cáo Của Tôi',
     leaderboard: 'Bảng Xếp Hạng',

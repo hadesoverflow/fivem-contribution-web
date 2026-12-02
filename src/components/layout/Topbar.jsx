@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, ChevronDown, FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { Bell, ChevronDown, RefreshCw, Settings } from 'lucide-react';
 import { getPageTitle, formatRoleLabel } from '../../data/navigation';
 import { useApp } from '../../hooks/useApp';
 
@@ -15,20 +15,28 @@ export function Topbar() {
   } = useApp();
 
   const statusText =
-    sheetStatus === 'connected'
-      ? 'Google Sheet'
-      : sheetStatus === 'syncing'
-        ? 'Đang đồng bộ...'
-        : sheetStatus === 'error'
-          ? 'Lỗi Sheet'
-          : 'Kết nối Sheet';
+    sheetStatus === 'syncing'
+      ? 'Đang đồng bộ...'
+      : sheetStatus === 'error'
+        ? 'Lỗi đồng bộ'
+        : 'Đồng bộ';
 
   return (
     <header className="topbar">
-      <div>
-        <div className="eyebrow">{getPageTitle(page, isStaff).toUpperCase()} · GTA V ROLEPLAY SERVER</div>
+      <div className="topbar-title-wrap">
+        <div className="eyebrow">{getPageTitle(page, isStaff, isAdmin).toUpperCase()} · GTA V ROLEPLAY SERVER</div>
         <h1>Hệ Thống Báo Cáo Cống Hiến Tài Nguyên</h1>
-        <p>{isStaff ? 'GTA V FiveM Roleplay Server' : `Tổng quan cá nhân · ${currentUser.igName} (Momo: ${currentUser.igId})`}</p>
+        {isAdmin || (isStaff && page !== 'dashboard') ? (
+          <p>GTA V FiveM Roleplay Server</p>
+        ) : (
+          <div className="personal-overview-badge">
+            <span className="personal-badge-dot" />
+            <span className="personal-badge-label">Tổng quan cá nhân</span>
+            <span className="personal-badge-sep">·</span>
+            <strong className="personal-badge-name">{currentUser.igName}</strong>
+            <span className="personal-badge-momo">Momo: {currentUser.igId}</span>
+          </div>
+        )}
       </div>
 
       <div className="top-actions">
@@ -37,31 +45,25 @@ export function Topbar() {
             <button
               type="button"
               className={`sheet-pill ${sheetStatus}`}
-              onClick={() => (isAdmin ? openSheetModal() : syncFromSheet(false))}
-              title={isAdmin ? 'Cấu hình kết nối Google Sheet & Nhập Excel' : 'Đồng bộ dữ liệu từ Google Sheet'}
+              onClick={() => (sheetStatus !== 'local' ? syncFromSheet(false) : openSheetModal())}
+              title="Đồng bộ dữ liệu mới nhất"
             >
               <span className={'sheet-dot ' + sheetStatus} />
-              <FileSpreadsheet size={14} />
+              <RefreshCw size={14} className={sheetStatus === 'syncing' ? 'spin-anim' : ''} />
               <span>{statusText}</span>
             </button>
-            {sheetStatus !== 'local' && (
+            {isAdmin && (
               <button
                 type="button"
                 className="sheet-refresh-btn"
-                onClick={() => syncFromSheet(false)}
-                title="Làm mới dữ liệu từ Google Sheet"
+                onClick={openSheetModal}
+                title="Cấu hình đồng bộ & Nhập Excel"
               >
-                <RefreshCw size={13} className={sheetStatus === 'syncing' ? 'spin-anim' : ''} />
+                <Settings size={13} />
               </button>
             )}
           </div>
         )}
-
-        <div className="server-status">
-          <span className="online-dot" />
-          <b>Cửu Long Thành Trại RP</b>
-          <small><i /> Online: 128/256</small>
-        </div>
 
         <button className="icon-btn"><Bell size={18} /><i /></button>
 
