@@ -1,0 +1,46 @@
+import { storageClient } from './client';
+import { initialUsers } from '../data/initialUsers';
+import { initialReports } from '../data/initialReports';
+import { INITIAL_WEAPON_STOCK, INITIAL_WEAPON_LOGS } from '../data/weapons';
+
+export const STORAGE_KEYS = {
+  USERS: 'fm_users_live_v1',
+  REPORTS: 'fm_reports_live_v1',
+  WEAPON_STOCK: 'fm_weapon_stock_v1',
+  WEAPON_LOGS: 'fm_weapon_logs_v1',
+  SESSION: 'fm_session'
+};
+
+export const contributionApi = {
+  getUsers() {
+    return storageClient.get(STORAGE_KEYS.USERS, null) || initialUsers;
+  },
+  saveUsers(users) {
+    storageClient.set(STORAGE_KEYS.USERS, users);
+  },
+  getReports() {
+    return storageClient.get(STORAGE_KEYS.REPORTS, null) || initialReports;
+  },
+  saveReports(reports) {
+    storageClient.set(STORAGE_KEYS.REPORTS, reports);
+  },
+  getWeaponStock() {
+    return storageClient.get(STORAGE_KEYS.WEAPON_STOCK, null) || INITIAL_WEAPON_STOCK;
+  },
+  saveWeaponStock(stock) {
+    storageClient.set(STORAGE_KEYS.WEAPON_STOCK, stock);
+  },
+  getWeaponLogs() {
+    return storageClient.get(STORAGE_KEYS.WEAPON_LOGS, null) || INITIAL_WEAPON_LOGS;
+  },
+  saveWeaponLogs(logs) {
+    storageClient.set(STORAGE_KEYS.WEAPON_LOGS, logs);
+  },
+  getSession() {
+    return storageClient.get(STORAGE_KEYS.SESSION, null);
+  },
+  saveSession(session) {
+    if (session) storageClient.set(STORAGE_KEYS.SESSION, session);
+    else storageClient.remove(STORAGE_KEYS.SESSION);
+  }
+};
