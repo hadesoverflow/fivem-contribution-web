@@ -34,7 +34,6 @@ export const NAV_USER = [
   ['dashboard', 'Tổng Quan', LayoutDashboard],
   ['myreports', 'Báo Cáo Cống Hiến', ClipboardList],
   ['leaderboard', 'Bảng Xếp Hạng', Trophy],
-  ['weapons', 'Quản Lý Vũ Khí', Swords],
   ['history', 'Lịch Sử Của Tôi', Clock3],
   ['profile', 'Thông Tin Cá Nhân', UserRound]
 ];

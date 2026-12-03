@@ -9,6 +9,7 @@ export function Topbar() {
     isAdmin,
     isStaff,
     page,
+    setPage,
     sheetStatus,
     openSheetModal,
     syncFromSheet
@@ -67,14 +68,20 @@ export function Topbar() {
 
         <button className="icon-btn"><Bell size={18} /><i /></button>
 
-        <div className="profile-chip">
+        <button
+          type="button"
+          className="profile-chip"
+          onClick={() => setPage('profile')}
+          title="Xem & chỉnh sửa Thông Tin Cá Nhân"
+          style={{ cursor: 'pointer' }}
+        >
           <div className="avatar">{currentUser.igName.slice(0, 1)}</div>
-          <div>
+          <div style={{ textAlign: 'left' }}>
             <b>{currentUser.igName}</b>
             <small>{formatRoleLabel(currentUser.role)}</small>
           </div>
           <ChevronDown size={15} />
-        </div>
+        </button>
       </div>
     </header>
   );

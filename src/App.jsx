@@ -24,7 +24,7 @@ function AppRoutes() {
       {page === 'dashboard' && <DashboardPage />}
       {['contributions', 'myreports'].includes(page) && <ContributionsPage />}
       {page === 'leaderboard' && <LeaderboardPage />}
-      {page === 'weapons' && <WeaponsPage />}
+      {page === 'weapons' && isStaff && <WeaponsPage />}
       {page === 'statistics' && isStaff && <StatisticsPage />}
       {page === 'users' && isStaff && <UsersPage />}
       {page === 'history' && <HistoryPage />}

@@ -572,6 +572,94 @@ export function AppProvider({ children }) {
         }
       };
 
+      const updateSelfIgName = newIgName => {
+        if (!currentUser) return false;
+        const cleanName = String(newIgName || '').trim();
+        if (!cleanName) {
+          notify('Tên IG không được để trống.');
+          return false;
+        }
+        if (cleanName === currentUser.igName) {
+          notify('Tên IG không có thay đổi mới.');
+          return false;
+        }
+        const updatedUser = { ...currentUser, igName: cleanName };
+        dispatch(appActions.updateUser(currentUser.id, { igName: cleanName }));
+        pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
+        notify('Đã cập nhật Tên IG thành công!');
+        return true;
+      };
+
+      const updateSelfPassword = (currentPassword, newPassword) => {
+        if (!currentUser) return false;
+        if (String(currentPassword || '') !== String(currentUser.password || '')) {
+          notify('Mật khẩu hiện tại không chính xác.');
+          return false;
+        }
+        const cleanNew = String(newPassword || '').trim();
+        if (cleanNew.length < 3) {
+          notify('Mật khẩu mới cần tối thiểu 3 ký tự.');
+          return false;
+        }
+        const updatedUser = { ...currentUser, password: cleanNew };
+        dispatch(appActions.updateUser(currentUser.id, { password: cleanNew }));
+        pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
+        notify('Đã đổi mật khẩu thành công!');
+        return true;
+      };
+
+      const toggleSelfWeapon = weaponKey => {
+        if (!currentUser) return false;
+        const curList = normalizeUserWeapons(currentUser);
+        const existing = curList.find(w => w.key === weaponKey);
+
+        if (existing && existing.source === 'issued') {
+          notify('Vũ khí được Gang cấp phát đã bị khóa, không thể tự xóa!');
+          return false;
+        }
+
+        let nextList;
+        if (existing) {
+          const remaining = curList.filter(w => w.key !== weaponKey);
+          if (remaining.length === 0) {
+            if (weaponKey === 'unarmed') {
+              notify('Cần giữ ít nhất 1 mục trang bị (Tay Không).');
+              return false;
+            }
+            nextList = [{ key: 'unarmed', source: '', issuer: '' }];
+          } else {
+            nextList = remaining;
+          }
+        } else {
+          const added =
+            weaponKey === 'unarmed'
+              ? { key: 'unarmed', source: '', issuer: '' }
+              : { key: weaponKey, source: 'self', issuer: '' };
+          nextList = [...curList, added];
+        }
+
+        const byKey = new Map(nextList.map(w => [w.key, w]));
+        const ordered = ['wrench', 'machete', 'unarmed']
+          .filter(k => byKey.has(k))
+          .map(k => byKey.get(k));
+        const primary = pickPrimaryWeapon(ordered);
+        const weaponPatch = {
+          weapons: ordered,
+          weapon: primary ? primary.key : 'unarmed',
+          weaponSource: primary && primary.key !== 'unarmed' ? primary.source : '',
+          weaponIssuer: primary && primary.key !== 'unarmed' ? primary.issuer : '',
+          weaponLabel: formatWeaponsForSheet(ordered)
+        };
+
+        dispatch(appActions.updateUser(currentUser.id, weaponPatch));
+        pushToSheet({
+          action: 'saveUser',
+          user: toSheetUser({ ...currentUser, ...weaponPatch })
+        });
+        notify(existing ? 'Đã xóa vũ khí khỏi hồ sơ cá nhân' : 'Đã cập nhật thêm vũ khí cá nhân');
+        return true;
+      };
+
       const connectSheetUrl = async newUrl => {
         const clean = String(newUrl || '').trim();
         if (!clean.startsWith('https://script.google.com/')) {
@@ -679,6 +767,9 @@ export function AppProvider({ children }) {
         issueWeapon,
         changeWeaponStatus,
         removeWeaponLog,
+        updateSelfIgName,
+        updateSelfPassword,
+        toggleSelfWeapon,
         syncFromSheet,
         connectSheetUrl,
         disconnectSheet,
