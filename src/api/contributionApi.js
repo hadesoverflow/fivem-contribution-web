@@ -2,6 +2,7 @@ import { storageClient } from './client';
 import { initialUsers } from '../data/initialUsers';
 import { initialReports } from '../data/initialReports';
 import { INITIAL_WEAPON_STOCK, INITIAL_WEAPON_LOGS } from '../data/weapons';
+import { fromSheetUser } from '../utils/sheetUserMapper';
 
 export const STORAGE_KEYS = {
   USERS: 'fm_users_live_v1',
@@ -13,7 +14,9 @@ export const STORAGE_KEYS = {
 
 export const contributionApi = {
   getUsers() {
-    return storageClient.get(STORAGE_KEYS.USERS, null) || initialUsers;
+    const saved = storageClient.get(STORAGE_KEYS.USERS, null);
+    const list = Array.isArray(saved) && saved.length > 0 ? saved : initialUsers;
+    return list.map(fromSheetUser);
   },
   saveUsers(users) {
     storageClient.set(STORAGE_KEYS.USERS, users);
