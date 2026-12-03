@@ -1,4 +1,4 @@
-import { formatWeaponsForSheet, normalizeUserWeapons } from '../data/weapons';
+import { formatWeaponsForSheet, normalizeUserWeapons, pickPrimaryWeapon } from '../data/weapons';
 
 export const LEGACY_SYS_WEAPONS_ROW_ID = 999999999;
 export const LEGACY_SYS_WEAPONS_USERNAME = '__sys_weapons__';
@@ -29,7 +29,7 @@ export function toSheetUser(user) {
       : cleanMomo || stripped;
 
   const weapons = normalizeUserWeapons(user);
-  const primary = weapons[0] || null;
+  const primary = pickPrimaryWeapon(weapons);
 
   return {
     ...user,
@@ -74,11 +74,12 @@ export function fromSheetUser(rawUser) {
     role = 'Manager';
   }
 
-  const weapons = normalizeUserWeapons({
-    ...rawUser,
-    weapon: rawUser.weapon || prefixWeapon
-  });
-  const primary = weapons[0] || null;
+  const inputForWeapons = Array.isArray(rawUser.weapons)
+    ? rawUser.weapons
+    : { ...rawUser, weapon: rawUser.weapon || prefixWeapon };
+
+  const weapons = normalizeUserWeapons(inputForWeapons);
+  const primary = pickPrimaryWeapon(weapons);
 
   return {
     ...rawUser,
@@ -87,7 +88,8 @@ export function fromSheetUser(rawUser) {
     weapons,
     weapon: primary ? primary.key : 'unarmed',
     weaponSource: primary ? primary.source : '',
-    weaponIssuer: primary ? primary.issuer : ''
+    weaponIssuer: primary ? primary.issuer : '',
+    weaponLabel: formatWeaponsForSheet(weapons)
   };
 }
 

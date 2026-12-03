@@ -107,7 +107,7 @@ function formatUserWeaponVN(u) {
   const base = k === 'machete' ? 'Machete' : 'Cờ Lê';
   if (u && u.weaponSource === 'issued') {
     const issuer = String(u.weaponIssuer || '').trim();
-    return issuer ? base + ' (Được cấp - ' + issuer + ')' : base + ' (Được cấp)';
+    return issuer ? base + ' (' + issuer + ' cấp)' : base + ' (Được cấp)';
   }
   return base + ' (Tự cấp)';
 }
@@ -169,12 +169,26 @@ function readAllUsers(sheet) {
     let weaponSource = '';
     let weaponIssuer = '';
     if (resolvedWeapon !== 'unarmed') {
-      const issuedMatch = weaponCell.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+))?\s*\)/i);
-      if (issuedMatch) {
-        weaponSource = 'issued';
-        weaponIssuer = String(issuedMatch[1] || '').trim();
-      } else {
+      if (/\(\s*tự cấp\s*\)/i.test(weaponCell)) {
         weaponSource = 'self';
+      } else {
+        const issuedDash = weaponCell.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+?))?\s*\)/i);
+        const namedCap = weaponCell.match(/\(\s*([^()]+?)\s+cấp\s*\)/i);
+        if (issuedDash) {
+          weaponSource = 'issued';
+          weaponIssuer = String(issuedDash[1] || '').trim();
+        } else if (namedCap) {
+          const cand = String(namedCap[1] || '').trim();
+          const low = cand.toLowerCase();
+          if (low !== 'tự' && low !== 'tu' && low !== 'được' && low !== 'duoc') {
+            weaponSource = 'issued';
+            weaponIssuer = cand;
+          } else {
+            weaponSource = 'self';
+          }
+        } else {
+          weaponSource = 'self';
+        }
       }
     }
 
@@ -434,6 +448,22 @@ function doPost(e) {
       const key = log.weaponKey === 'machete' ? 'machete' : 'wrench';
       curStock[key] = Math.max(0, (Number(curStock[key]) || 0) - (Number(log.qty) || 1));
       writeArmoryStock(armorySheet, curStock.wrench, curStock.machete);
+
+      const uRowIdx = findRowById(userSheet, log.userId, 2);
+      if (uRowIdx > 0) {
+        const wTitle = key === 'machete' ? 'Machete' : 'Cờ Lê';
+        const issText = String(log.issuedBy || '').trim();
+        const newSegment = issText ? wTitle + ' (' + issText + ' cấp)' : wTitle + ' (Được cấp)';
+        const prevCell = String(userSheet.getRange(uRowIdx, 9).getDisplayValue() || '').trim();
+        const parts = prevCell
+          ? prevCell.split('|').map(function (s) { return s.trim(); }).filter(function (s) {
+              const pk = parseWeaponKey(s);
+              return pk !== 'unarmed' && pk !== key;
+            })
+          : [];
+        parts.push(newSegment);
+        userSheet.getRange(uRowIdx, 9).setValue(parts.join(' | '));
+      }
       return jsonResponse({ ok: true });
     }
     if (action === 'updateWeaponLogStatus') {

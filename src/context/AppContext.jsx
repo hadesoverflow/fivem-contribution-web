@@ -6,7 +6,7 @@ import { authenticateUser } from '../services/authService';
 import { createReportRecord } from '../services/contributionService';
 import { parseContributionsFromCsvText } from '../services/excelImportService';
 import { initialUsers } from '../data/initialUsers';
-import { normalizeUserWeapons } from '../data/weapons';
+import { formatWeaponsForSheet, normalizeUserWeapons, pickPrimaryWeapon } from '../data/weapons';
 import { formatNowVN } from '../utils/dateUtils';
 import {
   toSheetUser,
@@ -112,30 +112,42 @@ export function AppProvider({ children }) {
           const mergedUsers = realRawUsers.length
             ? realRawUsers.map(raw => {
               const parsed = fromSheetUser(raw);
+              const parsedMomo = String(parsed.igId || '').trim().toLowerCase();
               const userHoldingLogs = remoteLogs.filter(
-                l => Number(l.userId) === Number(parsed.id) && l.status === 'Holding'
+                l =>
+                  l.status === 'Holding' &&
+                  (Number(l.userId) === Number(parsed.id) ||
+                    (parsedMomo && String(l.igId || '').trim().toLowerCase() === parsedMomo))
               );
+
+              let needsSheetHeal =
+                isRootAdminAccount(parsed) && String(raw.role || '').trim() !== 'Admin';
+
               if (userHoldingLogs.length > 0) {
                 const byKey = new Map(parsed.weapons.map(w => [w.key, w]));
                 for (const hl of userHoldingLogs) {
-                  const existing = byKey.get(hl.weaponKey);
-                  if (!existing || !raw.weaponLabel) {
+                  const prev = byKey.get(hl.weaponKey);
+                  const nextIss = String(hl.issuedBy || '').trim();
+                  if (!prev || prev.source !== 'issued' || (nextIss && prev.issuer !== nextIss)) {
                     byKey.set(hl.weaponKey, {
                       key: hl.weaponKey,
                       source: 'issued',
-                      issuer: hl.issuedBy || ''
+                      issuer: nextIss
                     });
+                    needsSheetHeal = true;
                   }
                 }
                 parsed.weapons = ['wrench', 'machete']
                   .filter(k => byKey.has(k))
                   .map(k => byKey.get(k));
-                const primary = parsed.weapons[0] || null;
+                const primary = pickPrimaryWeapon(parsed.weapons);
                 parsed.weapon = primary ? primary.key : 'unarmed';
                 parsed.weaponSource = primary ? primary.source : '';
                 parsed.weaponIssuer = primary ? primary.issuer : '';
+                parsed.weaponLabel = formatWeaponsForSheet(parsed.weapons);
               }
-              if (isRootAdminAccount(parsed) && String(raw.role || '').trim() !== 'Admin') {
+
+              if (needsSheetHeal) {
                 googleSheetApi
                   .postAction({ action: 'saveUser', user: toSheetUser(parsed) }, targetUrl)
                   .catch(() => { });
@@ -321,7 +333,8 @@ export function AppProvider({ children }) {
             : editing.role;
 
       const nextWeapons = normalizeUserWeapons(data);
-      const primary = nextWeapons[0] || null;
+      const primary = pickPrimaryWeapon(nextWeapons);
+      const nextWeaponLabel = formatWeaponsForSheet(nextWeapons);
 
       const updatedUser = {
         ...editing,
@@ -331,6 +344,7 @@ export function AppProvider({ children }) {
         weapon: primary ? primary.key : 'unarmed',
         weaponSource: primary ? primary.source : '',
         weaponIssuer: primary ? primary.issuer : '',
+        weaponLabel: nextWeaponLabel,
         igId: cleanMomo,
         username: editing.username === 'admin' && cleanMomo === '1000' ? 'admin' : cleanMomo,
         password: data.password || editing.password
@@ -344,6 +358,7 @@ export function AppProvider({ children }) {
           weapon: updatedUser.weapon,
           weaponSource: updatedUser.weaponSource,
           weaponIssuer: updatedUser.weaponIssuer,
+          weaponLabel: nextWeaponLabel,
           igId: cleanMomo,
           username: updatedUser.username
         })
@@ -382,7 +397,8 @@ export function AppProvider({ children }) {
     } else {
       const nextRole = stats.isAdmin && data.role === 'Manager' ? 'Manager' : 'User';
       const nextWeapons = normalizeUserWeapons(data);
-      const primary = nextWeapons[0] || null;
+      const primary = pickPrimaryWeapon(nextWeapons);
+      const nextWeaponLabel = formatWeaponsForSheet(nextWeapons);
 
       const newUser = {
         ...data,
@@ -393,6 +409,7 @@ export function AppProvider({ children }) {
         weapon: primary ? primary.key : 'unarmed',
         weaponSource: primary ? primary.source : '',
         weaponIssuer: primary ? primary.issuer : '',
+        weaponLabel: nextWeaponLabel,
         status: data.status || 'Active',
         id: Date.now(),
         created: new Date().toLocaleDateString('vi-VN')
@@ -478,12 +495,13 @@ export function AppProvider({ children }) {
       const nextWeapons = ['wrench', 'machete']
         .filter(k => byKey.has(k))
         .map(k => byKey.get(k));
-      const primary = nextWeapons[0] || null;
+      const primary = pickPrimaryWeapon(nextWeapons);
       const weaponPatch = {
         weapons: nextWeapons,
         weapon: primary ? primary.key : 'unarmed',
         weaponSource: primary ? primary.source : '',
-        weaponIssuer: primary ? primary.issuer : ''
+        weaponIssuer: primary ? primary.issuer : '',
+        weaponLabel: formatWeaponsForSheet(nextWeapons)
       };
       dispatch(appActions.updateUser(recipient.id, weaponPatch));
       pushToSheet({
@@ -522,12 +540,13 @@ export function AppProvider({ children }) {
         const nextWeapons = ['wrench', 'machete']
           .filter(k => byKey.has(k))
           .map(k => byKey.get(k));
-        const primary = nextWeapons[0] || null;
+        const primary = pickPrimaryWeapon(nextWeapons);
         const weaponPatch = {
           weapons: nextWeapons,
           weapon: primary ? primary.key : 'unarmed',
           weaponSource: primary ? primary.source : '',
-          weaponIssuer: primary ? primary.issuer : ''
+          weaponIssuer: primary ? primary.issuer : '',
+          weaponLabel: formatWeaponsForSheet(nextWeapons)
         };
         dispatch(appActions.updateUser(recipient.id, weaponPatch));
         pushToSheet({

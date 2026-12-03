@@ -45,13 +45,23 @@ export function parseSingleWeaponSegment(rawVal, fallbackSource = '', fallbackIs
   let source = fallbackSource || 'self';
   let issuer = fallbackIssuer || '';
 
-  const issuedMatch = str.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+))?\s*\)/i);
-  if (issuedMatch) {
-    source = 'issued';
-    issuer = String(issuedMatch[1] || fallbackIssuer || '').trim();
-  } else if (/\(\s*tự cấp\s*\)/i.test(str)) {
+  if (/\(\s*tự cấp\s*\)/i.test(str)) {
     source = 'self';
     issuer = '';
+  } else {
+    const issuedDash = str.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+?))?\s*\)/i);
+    const namedCap = str.match(/\(\s*([^()]+?)\s+cấp\s*\)/i);
+    if (issuedDash) {
+      source = 'issued';
+      issuer = String(issuedDash[1] || fallbackIssuer || '').trim();
+    } else if (namedCap) {
+      const candidate = String(namedCap[1] || '').trim();
+      const lowerCand = candidate.toLowerCase();
+      if (lowerCand !== 'tự' && lowerCand !== 'tu' && lowerCand !== 'được' && lowerCand !== 'duoc') {
+        source = 'issued';
+        issuer = candidate;
+      }
+    }
   }
 
   return {
@@ -83,17 +93,18 @@ export function normalizeUserWeapons(userOrList) {
     return ['wrench', 'machete'].filter(k => byKey.has(k)).map(k => byKey.get(k));
   }
 
-  if (Array.isArray(userOrList.weapons) && userOrList.weapons.length > 0) {
+  if (Array.isArray(userOrList.weapons)) {
     return normalizeUserWeapons(userOrList.weapons);
   }
 
-  const rawText = String(userOrList.weaponLabel || userOrList.weapon || '').trim();
-  if (!rawText) return [];
-
-  if (rawText.includes('|') || rawText.includes(';')) {
-    const parts = rawText.split(/[|;]/).map(s => s.trim()).filter(Boolean);
+  const labelText = String(userOrList.weaponLabel || '').trim();
+  if (labelText && (labelText.includes('|') || labelText.includes(';'))) {
+    const parts = labelText.split(/[|;]/).map(s => s.trim()).filter(Boolean);
     return normalizeUserWeapons(parts);
   }
+
+  const rawText = labelText || String(userOrList.weapon || '').trim();
+  if (!rawText) return [];
 
   const single = parseSingleWeaponSegment(
     rawText,
@@ -103,6 +114,11 @@ export function normalizeUserWeapons(userOrList) {
   return single ? [single] : [];
 }
 
+export function pickPrimaryWeapon(weapons = []) {
+  if (!Array.isArray(weapons) || weapons.length === 0) return null;
+  return weapons.find(w => w.source === 'issued') || weapons[0];
+}
+
 export function formatWeaponsForSheet(weaponsOrUser) {
   const list = normalizeUserWeapons(weaponsOrUser);
   if (list.length === 0) return 'Tay Không';
@@ -110,7 +126,7 @@ export function formatWeaponsForSheet(weaponsOrUser) {
     .map(item => {
       const base = formatUserWeaponLabel(item.key);
       if (item.source === 'issued') {
-        return item.issuer ? `${base} (Được cấp - ${item.issuer})` : `${base} (Được cấp)`;
+        return item.issuer ? `${base} (${item.issuer} cấp)` : `${base} (Được cấp)`;
       }
       return `${base} (Tự cấp)`;
     })
@@ -124,7 +140,7 @@ export function formatUserWeaponDetail(user) {
     .map(item => {
       const base = formatUserWeaponLabel(item.key);
       if (item.source === 'issued') {
-        return item.issuer ? `${base} · Được cấp (${item.issuer})` : `${base} · Được cấp`;
+        return item.issuer ? `${base} · ${item.issuer} cấp` : `${base} · Được cấp`;
       }
       return `${base} · Tự cấp`;
     })

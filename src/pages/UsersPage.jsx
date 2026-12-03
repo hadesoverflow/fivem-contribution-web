@@ -147,7 +147,7 @@ export function UsersPage() {
                               >
                                 {item.source === 'issued'
                                   ? item.issuer
-                                    ? `Được cấp · ${item.issuer}`
+                                    ? `${item.issuer} cấp`
                                     : 'Được cấp'
                                   : 'Tự cấp'}
                               </span>
