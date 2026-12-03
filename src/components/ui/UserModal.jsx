@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Check, Eye, EyeOff, Shield, UserRound, X } from 'lucide-react';
+import { Check, Eye, EyeOff, Hand, Shield, UserRound, X } from 'lucide-react';
+import { USER_WEAPON_OPTIONS, normalizeUserWeapon } from '../../data/weapons';
+import { WeaponIcon } from './WeaponIcon';
 
 export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
   const [form, setForm] = useState(() => ({
-    igName: initial?.igName || '',
     igId: initial?.igId || '',
+    igName: initial?.igName || '',
     password: '',
-    role: isAdmin ? initial?.role || 'User' : initial?.role || 'User',
+    role: initial?.role || 'User',
+    weapon: normalizeUserWeapon(initial?.weapon),
     status: initial?.status || 'Active'
   }));
   const [showPass, setShowPass] = useState(false);
@@ -32,6 +35,7 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
     onSave({
       ...form,
       role: safeRole,
+      weapon: normalizeUserWeapon(form.weapon),
       igName: cleanName,
       igId: cleanMomo,
       username: cleanMomo
@@ -54,21 +58,12 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
         <p className="modal-desc">
           {initial
             ? isAdmin
-              ? 'Cập nhật Tên IG, Mã Momo, phân quyền hoặc đặt lại mật khẩu.'
-              : 'Cập nhật Tên IG, Mã Momo hoặc đặt lại mật khẩu thành viên.'
+              ? 'Cập nhật Mã Momo, Tên IG, vai trò, vũ khí hoặc đặt lại mật khẩu.'
+              : 'Cập nhật Mã Momo, Tên IG, vũ khí hoặc đặt lại mật khẩu thành viên.'
             : isAdmin
-              ? 'Nhập Tên IG, Mã Momo, mật khẩu và chọn vai trò cho thành viên.'
-              : 'Nhập Tên IG, Mã Momo và mật khẩu để tạo tài khoản Member (User).'}
+              ? 'Nhập Mã Momo, Tên IG, mật khẩu, chọn vai trò và vũ khí cho thành viên.'
+              : 'Nhập Mã Momo, Tên IG, mật khẩu và chọn vũ khí cho Member (User).'}
         </p>
-
-        <label className="field-label">Tên IG</label>
-        <input
-          className="text-input"
-          required
-          value={form.igName}
-          onChange={e => set('igName', e.target.value)}
-          placeholder="Nhập tên nhân vật trong game..."
-        />
 
         <label className="field-label">Mã Momo (dùng để đăng nhập)</label>
         <input
@@ -77,6 +72,15 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
           value={form.igId}
           onChange={e => set('igId', e.target.value)}
           placeholder="Nhập Mã Momo..."
+        />
+
+        <label className="field-label">Tên IG</label>
+        <input
+          className="text-input"
+          required
+          value={form.igName}
+          onChange={e => set('igName', e.target.value)}
+          placeholder="Nhập tên nhân vật trong game..."
         />
 
         <label className="field-label">
@@ -144,6 +148,35 @@ export function UserModal({ initial, isAdmin = false, onClose, onSave }) {
             </div>
           </>
         )}
+
+        <label className="field-label">Vũ khí</label>
+        <div className="user-weapon-choice-grid">
+          {USER_WEAPON_OPTIONS.map(opt => {
+            const isSelected = form.weapon === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                className={`user-weapon-choice-card ${isSelected ? 'selected ' + opt.key : ''}`}
+                onClick={() => set('weapon', opt.key)}
+              >
+                {isSelected && (
+                  <span className="role-check">
+                    <Check size={11} />
+                  </span>
+                )}
+                <div className="user-weapon-choice-icon">
+                  {opt.key === 'unarmed' ? (
+                    <Hand size={20} />
+                  ) : (
+                    <WeaponIcon type={opt.key} variant="inline" />
+                  )}
+                </div>
+                <b>{opt.name}</b>
+              </button>
+            );
+          })}
+        </div>
 
         {initial && (
           <>

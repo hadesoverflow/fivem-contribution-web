@@ -2,6 +2,7 @@ export function authenticateUser(users, momoOrUsername, password) {
   const key = String(momoOrUsername || '').trim().toLowerCase();
   const user = users.find(
     u =>
+      u.username !== '__sys_weapons__' &&
       (String(u.igId || '').trim().toLowerCase() === key ||
         String(u.username || '').trim().toLowerCase() === key) &&
       u.password === password

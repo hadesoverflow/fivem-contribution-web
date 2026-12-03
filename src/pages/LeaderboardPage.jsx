@@ -187,8 +187,8 @@ export function LeaderboardPage() {
             <thead>
               <tr>
                 <th className="col-center" style={{ width: 64 }}>Hạng</th>
-                <th>Thành Viên</th>
                 <th>Mã Momo</th>
+                <th>Thành Viên</th>
                 <th>Tài Nguyên Nổi Bật</th>
                 <th className="col-center">Số Lần</th>
                 <th className="col-center">Tổng Tài Nguyên</th>
@@ -213,6 +213,7 @@ export function LeaderboardPage() {
                           {m.rank <= 5 ? `${rankIcon(m.rank)} ${m.rank}` : `#${m.rank}`}
                         </span>
                       </td>
+                      <td><b className="ig-code">{m.igId}</b></td>
                       <td>
                         <div className="ig-cell">
                           <PlayerAvatar name={m.igName} seed={m.igId} size={28} />
@@ -220,7 +221,6 @@ export function LeaderboardPage() {
                           {m.userId === currentUser.id && <span className="you-tag">Bạn</span>}
                         </div>
                       </td>
-                      <td><b className="ig-code">{m.igId}</b></td>
                       <td>
                         <div className="contrib-chips compact-chips">
                           {topItems.length === 0 ? (

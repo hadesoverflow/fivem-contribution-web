@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
-import { Crown, LockKeyhole, Pencil, Plus, Search, Shield, Trash2, UserRound } from 'lucide-react';
+import { Crown, Hand, LockKeyhole, Pencil, Plus, Search, Shield, Trash2, UserRound } from 'lucide-react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
+import { WeaponIcon } from '../components/ui/WeaponIcon';
 import { PaginationFooter } from '../components/ui/PaginationFooter';
 import { formatRoleLabel } from '../data/navigation';
+import { formatUserWeaponLabel, normalizeUserWeapon } from '../data/weapons';
 import { usePagination } from '../hooks/usePagination';
 import { useApp } from '../hooks/useApp';
 
@@ -22,7 +24,17 @@ export function UsersPage() {
   const filteredUsers = useMemo(
     () =>
       users.filter(u =>
-        (u.igName + ' ' + u.igId + ' ' + u.username + ' ' + formatRoleLabel(u.role))
+        (
+          u.igId +
+          ' ' +
+          u.igName +
+          ' ' +
+          u.username +
+          ' ' +
+          formatRoleLabel(u.role) +
+          ' ' +
+          formatUserWeaponLabel(u.weapon)
+        )
           .toLowerCase()
           .includes(search.toLowerCase())
       ),
@@ -45,8 +57,8 @@ export function UsersPage() {
           <h2>Quản Lý Người Dùng</h2>
           <p>
             {isAdmin
-              ? 'Admin có toàn quyền tạo, phân quyền Quản Lý / Member, khóa và xóa tài khoản.'
-              : 'Chế độ Quản Lý: Bạn có thể tạo tài khoản, chỉnh sửa và khóa/mở khóa thành viên (không có quyền xóa người dùng).'}
+              ? 'Admin có toàn quyền tạo, phân quyền Quản Lý / Member, chọn vũ khí, khóa và xóa tài khoản.'
+              : 'Chế độ Quản Lý: Bạn có thể đăng ký thành viên, cập nhật vũ khí và khóa/mở khóa (không có quyền xóa người dùng).'}
           </p>
         </div>
         <button className="btn btn-primary" onClick={openCreateUser}>
@@ -58,7 +70,7 @@ export function UsersPage() {
         <div className="searchbox">
           <Search size={17} />
           <input
-            placeholder="Tìm theo Tên IG, Mã Momo hoặc vai trò..."
+            placeholder="Tìm theo Mã Momo, Tên IG, vai trò hoặc vũ khí..."
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -71,9 +83,10 @@ export function UsersPage() {
           <thead>
             <tr>
               <th className="col-idx">#</th>
-              <th>Tên IG</th>
               <th>Mã Momo</th>
+              <th>Tên IG</th>
               <th>Vai Trò</th>
+              <th>Vũ Khí</th>
               <th>Trạng Thái</th>
               <th>Ngày Tạo</th>
               <th>Thao Tác</th>
@@ -82,7 +95,7 @@ export function UsersPage() {
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan="7" className="empty">Không tìm thấy tài khoản phù hợp.</td>
+                <td colSpan="8" className="empty">Không tìm thấy tài khoản phù hợp.</td>
               </tr>
             ) : (
               pageRows.map((u, idx) => {
@@ -90,17 +103,18 @@ export function UsersPage() {
                 const targetIsOtherManager = u.role === 'Manager' && u.id !== currentUser?.id;
                 const canModifyRow = isAdmin || (!targetIsAdmin && !targetIsOtherManager);
                 const canDeleteRow = isAdmin && u.id !== currentUser?.id;
+                const weaponKey = normalizeUserWeapon(u.weapon);
 
                 return (
                   <tr key={u.id}>
                     <td className="col-idx">{startIdx + idx + 1}</td>
+                    <td><b className="ig-code">{u.igId}</b></td>
                     <td>
                       <div className="ig-cell">
                         <PlayerAvatar name={u.igName} seed={u.igId} />
                         <b>{u.igName}</b>
                       </div>
                     </td>
-                    <td><b className="ig-code">{u.igId}</b></td>
                     <td>
                       <span className={'role-pill ' + u.role.toLowerCase()}>
                         {u.role === 'Admin' ? (
@@ -114,6 +128,19 @@ export function UsersPage() {
                       </span>
                     </td>
                     <td>
+                      {weaponKey === 'unarmed' ? (
+                        <span className="user-weapon-pill unarmed">
+                          <Hand size={13} />
+                          <span>Tay Không</span>
+                        </span>
+                      ) : (
+                        <span className={'user-weapon-pill ' + weaponKey}>
+                          <WeaponIcon type={weaponKey} variant="inline" />
+                          <b>{formatUserWeaponLabel(weaponKey)}</b>
+                        </span>
+                      )}
+                    </td>
+                    <td>
                       <span className={'status ' + (u.status === 'Active' ? 'approved' : 'rejected')}>
                         {u.status === 'Active' ? 'Đang hoạt động' : 'Đã khóa'}
                       </span>
@@ -125,7 +152,7 @@ export function UsersPage() {
                           <>
                             <button
                               className="action-btn edit-gold"
-                              title="Sửa thông tin"
+                              title="Sửa thông tin & vũ khí"
                               onClick={() => openEditUser(u)}
                             >
                               <Pencil size={15} />

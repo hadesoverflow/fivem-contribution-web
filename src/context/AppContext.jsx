@@ -6,7 +6,13 @@ import { authenticateUser } from '../services/authService';
 import { createReportRecord } from '../services/contributionService';
 import { parseContributionsFromCsvText } from '../services/excelImportService';
 import { initialUsers } from '../data/initialUsers';
-import { toSheetUser, fromSheetUser } from '../utils/sheetUserMapper';
+import { normalizeUserWeapon } from '../data/weapons';
+import {
+  toSheetUser,
+  fromSheetUser,
+  buildSysWeaponsRow,
+  extractSheetUsersAndWeapons
+} from '../utils/sheetUserMapper';
 import { useToast } from '../hooks/useToast';
 import { useContributionStats } from '../hooks/useContributionStats';
 
@@ -99,9 +105,13 @@ export function AppProvider({ children }) {
             localManagers.map(u => String(u.igId || '').trim().toLowerCase()).filter(Boolean)
           );
 
+          const { realRawUsers, embeddedWeapons } = extractSheetUsersAndWeapons(
+            Array.isArray(data.users) ? data.users : []
+          );
+
           const usersToBackfill = [];
-          const mergedUsers = data.users?.length
-            ? data.users.map(raw => {
+          const mergedUsers = realRawUsers.length
+            ? realRawUsers.map(raw => {
                 const parsed = fromSheetUser(raw);
                 const momoKey = String(parsed.igId || '').trim().toLowerCase();
                 if (
@@ -119,12 +129,18 @@ export function AppProvider({ children }) {
               })
             : undefined;
 
+          const resolvedWeaponStock =
+            embeddedWeapons?.weaponStock || data.weaponStock || undefined;
+          const resolvedWeaponLogs =
+            embeddedWeapons?.weaponLogs ||
+            (Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined);
+
           dispatch(
             appActions.hydrateRemoteData({
               users: mergedUsers,
               reports: Array.isArray(data.reports) ? data.reports : undefined,
-              weaponStock: data.weaponStock || undefined,
-              weaponLogs: Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined
+              weaponStock: resolvedWeaponStock,
+              weaponLogs: resolvedWeaponLogs
             })
           );
 
@@ -310,10 +326,12 @@ export function AppProvider({ children }) {
             : 'User'
         : editing.role;
 
+      const nextWeapon = normalizeUserWeapon(data.weapon ?? editing.weapon);
       const updatedUser = {
         ...editing,
         ...data,
         role: nextRole,
+        weapon: nextWeapon,
         igId: cleanMomo,
         username: editing.username === 'admin' && cleanMomo === '1000' ? 'admin' : cleanMomo,
         password: data.password || editing.password
@@ -323,6 +341,7 @@ export function AppProvider({ children }) {
         appActions.updateUser(editing.id, {
           ...data,
           role: nextRole,
+          weapon: nextWeapon,
           igId: cleanMomo,
           username: updatedUser.username
         })
@@ -331,11 +350,13 @@ export function AppProvider({ children }) {
       pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
     } else {
       const nextRole = stats.isAdmin && data.role === 'Manager' ? 'Manager' : 'User';
+      const nextWeapon = normalizeUserWeapon(data.weapon);
       const newUser = {
         ...data,
         igId: cleanMomo,
         username: cleanMomo,
         role: nextRole,
+        weapon: nextWeapon,
         status: data.status || 'Active',
         id: Date.now(),
         created: new Date().toLocaleDateString('vi-VN')
@@ -375,33 +396,89 @@ export function AppProvider({ children }) {
     }
   };
 
+  const syncWeaponsStateToSheet = (nextStock, nextLogs) => {
+    pushToSheet({
+      action: 'saveUser',
+      user: buildSysWeaponsRow(nextStock, nextLogs)
+    });
+  };
+
   const updateWeaponStock = nextStock => {
     if (!stats.isStaff) return;
+    const mergedStock = { ...state.weaponStock, ...nextStock };
     dispatch(appActions.setWeaponStock(nextStock));
     notify('Đã cập nhật tồn kho vũ khí');
-    pushToSheet({ action: 'saveWeaponStock', weaponStock: nextStock }, true);
+    syncWeaponsStateToSheet(mergedStock, state.weaponLogs);
   };
 
   const issueWeapon = logRecord => {
     if (!stats.isStaff) return;
+    const curStock = Number(state.weaponStock?.[logRecord.weaponKey]) || 0;
+    const nextStock = {
+      ...state.weaponStock,
+      [logRecord.weaponKey]: Math.max(0, curStock - (Number(logRecord.qty) || 0))
+    };
+    const nextLogs = [logRecord, ...state.weaponLogs];
+
     dispatch(appActions.addWeaponLog(logRecord));
-    notify(`Đã cấp phát ${logRecord.qty} ${logRecord.weaponKey === 'machete' ? 'Machete' : 'Cờ Lê'} cho ${logRecord.igName}`);
-    pushToSheet({ action: 'addWeaponLog', log: logRecord }, true);
+    syncWeaponsStateToSheet(nextStock, nextLogs);
+
+    const recipient = state.users.find(u => Number(u.id) === Number(logRecord.userId));
+    if (recipient && normalizeUserWeapon(recipient.weapon) !== logRecord.weaponKey) {
+      dispatch(appActions.updateUser(recipient.id, { weapon: logRecord.weaponKey }));
+      pushToSheet({
+        action: 'saveUser',
+        user: toSheetUser({ ...recipient, weapon: logRecord.weaponKey })
+      });
+    }
+
+    notify(
+      `Đã cấp phát ${logRecord.qty} ${logRecord.weaponKey === 'machete' ? 'Machete' : 'Cờ Lê'} cho ${logRecord.igName} (bởi ${logRecord.issuedBy})`
+    );
   };
 
   const changeWeaponStatus = (id, status) => {
     if (!stats.isStaff) return;
+    const target = state.weaponLogs.find(w => w.id === id);
+    if (!target || target.status === status) return;
+
+    let nextStockVal = Number(state.weaponStock?.[target.weaponKey]) || 0;
+    if (target.status === 'Holding' && status === 'Returned') {
+      nextStockVal += Number(target.qty) || 0;
+    } else if (target.status === 'Returned' && status === 'Holding') {
+      nextStockVal = Math.max(0, nextStockVal - (Number(target.qty) || 0));
+    }
+    const nextStock = { ...state.weaponStock, [target.weaponKey]: nextStockVal };
+    const nextLogs = state.weaponLogs.map(w => (w.id === id ? { ...w, status } : w));
+
     dispatch(appActions.updateWeaponLogStatus(id, status));
+    syncWeaponsStateToSheet(nextStock, nextLogs);
+
+    const recipient = state.users.find(u => Number(u.id) === Number(target.userId));
+    if (recipient) {
+      const stillHolding = nextLogs.find(
+        l => Number(l.userId) === Number(recipient.id) && l.status === 'Holding'
+      );
+      const nextUserWeapon = stillHolding ? stillHolding.weaponKey : 'unarmed';
+      if (normalizeUserWeapon(recipient.weapon) !== nextUserWeapon) {
+        dispatch(appActions.updateUser(recipient.id, { weapon: nextUserWeapon }));
+        pushToSheet({
+          action: 'saveUser',
+          user: toSheetUser({ ...recipient, weapon: nextUserWeapon })
+        });
+      }
+    }
+
     notify(status === 'Returned' ? 'Đã thu hồi vũ khí về kho' : 'Đã cập nhật trạng thái vũ khí');
-    pushToSheet({ action: 'updateWeaponLogStatus', id, status }, true);
   };
 
   const removeWeaponLog = id => {
     if (!stats.isAdmin) return;
     if (confirm('Bạn chắc chắn muốn xóa bản ghi vũ khí này?')) {
+      const nextLogs = state.weaponLogs.filter(w => w.id !== id);
       dispatch(appActions.deleteWeaponLog(id));
       notify('Đã xóa bản ghi vũ khí');
-      pushToSheet({ action: 'deleteWeaponLog', id }, true);
+      syncWeaponsStateToSheet(state.weaponStock, nextLogs);
     }
   };
 
@@ -438,7 +515,10 @@ export function AppProvider({ children }) {
     try {
       await googleSheetApi.postAction({
         action: 'seedAll',
-        users: state.users.map(toSheetUser),
+        users: [
+          ...state.users.map(toSheetUser),
+          buildSysWeaponsRow(state.weaponStock, state.weaponLogs)
+        ],
         reports: state.reports
       });
       setSheetStatus('connected');

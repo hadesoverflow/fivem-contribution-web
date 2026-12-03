@@ -425,6 +425,138 @@ body,
   border-color: rgba(255, 255, 255, 0.18) !important;
 }
 
+/* User Weapon Column Pill & Modal Pickers + Admin 3 Issuers */
+.user-weapon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 30, 0.36);
+  color: #eef3fb;
+}
+
+.user-weapon-pill.wrench {
+  border-color: rgba(242, 196, 95, 0.48);
+  background: rgba(242, 196, 95, 0.12);
+  color: #ffe08a;
+}
+
+.user-weapon-pill.machete {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: rgba(248, 113, 113, 0.12);
+  color: #ffc2c2;
+}
+
+.user-weapon-pill.unarmed {
+  border-color: rgba(160, 174, 196, 0.3);
+  background: rgba(255, 255, 255, 0.05);
+  color: #b7c3d6;
+  font-weight: 600;
+}
+
+.user-weapon-choice-grid,
+.admin-issuer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.user-weapon-choice-card,
+.admin-issuer-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 15, 26, 0.3);
+  color: #dce4f2;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.user-weapon-choice-card:hover,
+.admin-issuer-card:hover {
+  border-color: rgba(242, 196, 95, 0.48);
+  color: #ffffff;
+}
+
+.user-weapon-choice-icon {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c5d1e4;
+}
+
+.user-weapon-choice-card b,
+.admin-issuer-card b {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  color: #f4f7fc;
+}
+
+.user-weapon-choice-card.selected,
+.admin-issuer-card.selected {
+  background: linear-gradient(
+    135deg,
+    rgba(240, 188, 82, 0.22) 0%,
+    rgba(14, 20, 32, 0.4) 100%
+  ) !important;
+  border-color: rgba(240, 188, 82, 0.72) !important;
+  box-shadow: 0 0 0 1px rgba(240, 188, 82, 0.25);
+}
+
+.user-weapon-choice-card.selected.unarmed {
+  background: linear-gradient(
+    135deg,
+    rgba(139, 108, 246, 0.22) 0%,
+    rgba(14, 20, 32, 0.4) 100%
+  ) !important;
+  border-color: rgba(139, 108, 246, 0.68) !important;
+  box-shadow: 0 0 0 1px rgba(139, 108, 246, 0.25);
+}
+
+.user-weapon-choice-card.selected.unarmed .role-check {
+  background: #9775fa;
+  color: #fff;
+}
+
+.admin-issuer-card svg {
+  color: #f4c65d;
+}
+
+.issuer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.issuer-badge.admin {
+  color: #ffe08a;
+  background: rgba(242, 196, 95, 0.14);
+  border-color: rgba(242, 196, 95, 0.45);
+}
+
+.issuer-badge.manager {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
 @media (max-width: 720px) {
   .sidebar-art {
     display: none !important;

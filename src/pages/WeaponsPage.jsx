@@ -3,15 +3,18 @@ import {
   AlertTriangle,
   Check,
   ChevronDown,
+  Crown,
   Minus,
   Package,
   Plus,
   RotateCcw,
   Search,
+  Shield,
   Trash2,
   X
 } from 'lucide-react';
-import { WEAPONS } from '../data/weapons';
+import { ADMIN_ISSUERS, WEAPONS } from '../data/weapons';
+import { formatRoleLabel } from '../data/navigation';
 import { money } from '../utils/formatters';
 import { formatNowVN } from '../utils/dateUtils';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
@@ -51,7 +54,14 @@ export function WeaponsPage() {
     return visibleLogs.filter(w => {
       if (weaponFilter !== 'all' && w.weaponKey !== weaponFilter) return false;
       if (statusFilter !== 'all' && w.status !== statusFilter) return false;
-      if (q && !(w.igName + ' ' + w.igId + ' ' + (w.note || '')).toLowerCase().includes(q)) return false;
+      if (
+        q &&
+        !(w.igId + ' ' + w.igName + ' ' + (w.issuedBy || '') + ' ' + (w.note || ''))
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
       return true;
     });
   }, [visibleLogs, weaponFilter, statusFilter, query]);
@@ -206,7 +216,7 @@ export function WeaponsPage() {
             <div className="ctrl-search">
               <Search size={15} />
               <input
-                placeholder={isStaff ? 'Tìm theo Tên IG hoặc Mã Momo...' : 'Tìm trong lịch sử...'}
+                placeholder={isStaff ? 'Tìm Mã Momo, Tên IG, Người cấp...' : 'Tìm trong lịch sử...'}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
               />
@@ -240,6 +250,7 @@ export function WeaponsPage() {
               ) : (
                 pageRows.map((log, idx) => {
                   const weaponObj = WEAPONS.find(w => w.key === log.weaponKey) || WEAPONS[0];
+                  const isAdminIssuer = ADMIN_ISSUERS.includes(log.issuedBy);
                   return (
                     <tr key={log.id}>
                       <td className="col-idx">{startIdx + idx + 1}</td>
@@ -275,7 +286,12 @@ export function WeaponsPage() {
                               : 'Đã thu hồi'}
                         </span>
                       </td>
-                      <td className="time-cell">{log.issuedBy || 'Quản lý'}</td>
+                      <td>
+                        <span className={'issuer-badge ' + (isAdminIssuer ? 'admin' : 'manager')}>
+                          {isAdminIssuer ? <Crown size={12} /> : <Shield size={12} />}
+                          <b>{log.issuedBy || 'Quản Lý'}</b>
+                        </span>
+                      </td>
                       <td className="time-cell">{log.date}</td>
                       <td className="time-cell">{log.note || '—'}</td>
                       {isStaff && (
@@ -338,6 +354,7 @@ export function WeaponsPage() {
           defaultWeapon={issueModalWeapon}
           users={users}
           currentUser={currentUser}
+          isAdmin={isAdmin}
           weaponStock={weaponStock}
           onClose={() => setIssueModalWeapon('')}
           onSave={payload => {
@@ -362,9 +379,24 @@ export function WeaponsPage() {
   );
 }
 
-function IssueWeaponModal({ defaultWeapon, users, currentUser, weaponStock, onClose, onSave, onWarn }) {
+function IssueWeaponModal({
+  defaultWeapon,
+  users,
+  currentUser,
+  isAdmin,
+  weaponStock,
+  onClose,
+  onSave,
+  onWarn
+}) {
+  const recipientOptions = useMemo(() => {
+    const nonAdmins = users.filter(u => u.role !== 'Admin');
+    return nonAdmins.length > 0 ? nonAdmins : users;
+  }, [users]);
+
   const [weaponKey, setWeaponKey] = useState(defaultWeapon || 'wrench');
-  const [selectedUserId, setSelectedUserId] = useState(() => String(users[0]?.id || ''));
+  const [adminIssuer, setAdminIssuer] = useState(ADMIN_ISSUERS[0]);
+  const [selectedUserId, setSelectedUserId] = useState(() => String(recipientOptions[0]?.id || ''));
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
 
@@ -377,6 +409,8 @@ function IssueWeaponModal({ defaultWeapon, users, currentUser, weaponStock, onCl
       return;
     }
     const numQty = Math.max(1, Number(qty) || 1);
+    const issuedByName = isAdmin ? adminIssuer : currentUser.igName;
+
     onSave({
       id: Date.now(),
       userId: chosenMember.id,
@@ -385,7 +419,7 @@ function IssueWeaponModal({ defaultWeapon, users, currentUser, weaponStock, onCl
       weaponKey,
       qty: numQty,
       status: 'Holding',
-      issuedBy: currentUser.igName,
+      issuedBy: issuedByName,
       date: formatNowVN(),
       note: note.trim()
     });
@@ -404,7 +438,11 @@ function IssueWeaponModal({ defaultWeapon, users, currentUser, weaponStock, onCl
           </button>
         </div>
 
-        <p className="modal-desc">Chọn loại vũ khí và thành viên nhận vũ khí từ kho của Gang.</p>
+        <p className="modal-desc">
+          {isAdmin
+            ? 'Chọn loại vũ khí, người cấp phát (Admin) và thành viên nhận từ kho Gang.'
+            : 'Quản Lý chọn loại vũ khí và thành viên nhận vũ khí từ kho của Gang.'}
+        </p>
 
         <label className="field-label">Chọn vũ khí</label>
         <div className="role-choice-grid">
@@ -427,15 +465,53 @@ function IssueWeaponModal({ defaultWeapon, users, currentUser, weaponStock, onCl
           ))}
         </div>
 
-        <label className="field-label">Thành viên nhận</label>
+        <label className="field-label">
+          {isAdmin ? 'Người cấp (Admin)' : 'Người cấp (Quản Lý)'}
+        </label>
+        {isAdmin ? (
+          <div className="admin-issuer-grid">
+            {ADMIN_ISSUERS.map(name => {
+              const active = adminIssuer === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={'admin-issuer-card ' + (active ? 'selected' : '')}
+                  onClick={() => setAdminIssuer(name)}
+                >
+                  {active && (
+                    <span className="role-check">
+                      <Check size={11} />
+                    </span>
+                  )}
+                  <Crown size={15} />
+                  <b>{name}</b>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="role-choice-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="role-choice-card selected manager" style={{ cursor: 'default' }}>
+              <Shield size={17} />
+              <div>
+                <b>{currentUser.igName}</b>
+                <small>Quản Lý cấp phát vũ khí · Momo: {currentUser.igId}</small>
+              </div>
+              <span className="role-check"><Check size={11} /></span>
+            </div>
+          </div>
+        )}
+
+        <label className="field-label">Người nhận</label>
         <select
           className="text-input"
           value={selectedUserId}
           onChange={e => setSelectedUserId(e.target.value)}
         >
-          {users.map(u => (
+          {recipientOptions.map(u => (
             <option key={u.id} value={u.id}>
-              {u.igName} — Momo: {u.igId}
+              Momo: {u.igId} — {u.igName} ({formatRoleLabel(u.role)})
             </option>
           ))}
         </select>

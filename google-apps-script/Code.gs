@@ -60,16 +60,18 @@ function readAllUsers(sheet) {
   for (let i = 0; i < display.length; i++) {
     const r = display[i];
     const rawUsername = String(r[1] || '').trim();
-    const hasMgrPrefix = rawUsername.toLowerCase().indexOf('mgr:') === 0;
-    const cleanUsername = hasMgrPrefix ? rawUsername.slice(4).trim() : rawUsername;
+    const prefixMatch = rawUsername.match(/^(adm|mgr|usr)(?:\+(wrench|machete|unarmed))?:(.*)$/i);
+    const prefixRole = prefixMatch ? prefixMatch[1].toLowerCase() : '';
+    const prefixWeapon = prefixMatch && prefixMatch[2] ? prefixMatch[2].toLowerCase() : 'unarmed';
+    const cleanUsername = prefixMatch ? prefixMatch[3].trim() : rawUsername;
     const igName = String(r[4] || '').trim();
     if (!cleanUsername && !igName) continue;
     const roleCell = String(r[5] || '').trim();
     const roleLower = roleCell.toLowerCase();
     const resolvedRole =
-      roleCell === 'Admin' || roleLower === 'admin'
+      roleCell === 'Admin' || roleLower === 'admin' || prefixRole === 'adm'
         ? 'Admin'
-        : roleCell === 'Manager' || roleLower === 'manager' || roleLower === 'quản lý' || hasMgrPrefix
+        : roleCell === 'Manager' || roleLower === 'manager' || roleLower === 'quản lý' || prefixRole === 'mgr'
           ? 'Manager'
           : 'User';
 
@@ -80,6 +82,7 @@ function readAllUsers(sheet) {
       igId: String(r[3] || String(1000 + i + 1)).trim(),
       igName: igName || cleanUsername,
       role: resolvedRole,
+      weapon: prefixWeapon,
       status: String(r[6] || 'Active').trim() === 'Locked' ? 'Locked' : 'Active',
       created: String(r[7] || '01/11/2026').trim()
     });
