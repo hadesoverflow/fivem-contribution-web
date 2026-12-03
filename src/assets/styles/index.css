@@ -563,6 +563,41 @@ body,
   text-align: center;
 }
 
+.weapon-origin-box {
+  padding: 12px 13px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(242, 196, 95, 0.28);
+  background: rgba(8, 13, 22, 0.28);
+}
+
+.user-weapon-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.weapon-origin-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.weapon-origin-tag.self {
+  color: #c7b8ff;
+  background: rgba(139, 108, 246, 0.14);
+  border: 1px solid rgba(139, 108, 246, 0.35);
+}
+
+.weapon-origin-tag.issued {
+  color: #fde08d;
+  background: rgba(242, 196, 95, 0.14);
+  border: 1px solid rgba(242, 196, 95, 0.38);
+}
+
 .issuer-badge {
   display: inline-flex;
   align-items: center;

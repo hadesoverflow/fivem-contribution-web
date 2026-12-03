@@ -1,7 +1,7 @@
 import React from 'react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { formatRoleLabel } from '../data/navigation';
-import { formatUserWeaponLabel } from '../data/weapons';
+import { formatUserWeaponDetail } from '../data/weapons';
 import { useApp } from '../hooks/useApp';
 
 export function ProfilePage() {
@@ -23,7 +23,7 @@ export function ProfilePage() {
         <div><small>MÃ MOMO (ĐĂNG NHẬP)</small><b>{currentUser.igId}</b></div>
         <div><small>TÊN IG</small><b>{currentUser.igName}</b></div>
         <div><small>VAI TRÒ</small><b>{currentUser.role}</b></div>
-        <div><small>VŨ KHÍ</small><b className="gold-text">{formatUserWeaponLabel(currentUser.weapon)}</b></div>
+        <div><small>VŨ KHÍ</small><b className="gold-text">{formatUserWeaponDetail(currentUser)}</b></div>
         <div><small>TRẠNG THÁI</small><b className="green-text">Đang hoạt động</b></div>
         <div><small>NGÀY TẠO</small><b>{currentUser.created}</b></div>
       </div>

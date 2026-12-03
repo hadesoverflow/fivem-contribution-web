@@ -93,16 +93,20 @@ function cleanupLegacySysRow(userSheet) {
 
 function parseWeaponKey(val) {
   const v = String(val || '').trim().toLowerCase();
-  if (v === 'wrench' || v === 'cờ lê' || v === 'co le') return 'wrench';
-  if (v === 'machete' || v === 'machate') return 'machete';
+  if (v.indexOf('machete') !== -1 || v.indexOf('machate') !== -1) return 'machete';
+  if (v.indexOf('wrench') !== -1 || v.indexOf('cờ lê') !== -1 || v.indexOf('co le') !== -1) return 'wrench';
   return 'unarmed';
 }
 
-function formatWeaponLabelVN(key) {
-  const k = parseWeaponKey(key);
-  if (k === 'wrench') return 'Cờ Lê';
-  if (k === 'machete') return 'Machete';
-  return 'Tay Không';
+function formatUserWeaponVN(u) {
+  const k = parseWeaponKey(u && u.weapon);
+  if (k === 'unarmed') return 'Tay Không';
+  const base = k === 'machete' ? 'Machete' : 'Cờ Lê';
+  if (u && u.weaponSource === 'issued') {
+    const issuer = String(u.weaponIssuer || '').trim();
+    return issuer ? base + ' (Được cấp - ' + issuer + ')' : base + ' (Được cấp)';
+  }
+  return base + ' (Tự cấp)';
 }
 
 function parseArmoryStatus(val) {
@@ -159,6 +163,18 @@ function readAllUsers(sheet) {
         ? parseWeaponKey(prefixWeapon)
         : 'unarmed';
 
+    let weaponSource = '';
+    let weaponIssuer = '';
+    if (resolvedWeapon !== 'unarmed') {
+      const issuedMatch = weaponCell.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+))?\s*\)/i);
+      if (issuedMatch) {
+        weaponSource = 'issued';
+        weaponIssuer = String(issuedMatch[1] || '').trim();
+      } else {
+        weaponSource = 'self';
+      }
+    }
+
     users.push({
       id: Number(r[0]) || i + 1,
       username: cleanUsername || igName.toLowerCase().replace(/\s+/g, ''),
@@ -167,6 +183,9 @@ function readAllUsers(sheet) {
       igName: igName || cleanUsername,
       role: resolvedRole,
       weapon: resolvedWeapon,
+      weaponSource: weaponSource,
+      weaponIssuer: weaponIssuer,
+      weaponLabel: weaponCell,
       status: String(r[6] || 'Active').trim() === 'Locked' ? 'Locked' : 'Active',
       created: String(r[7] || '01/11/2026').trim()
     });
@@ -276,7 +295,7 @@ function userToRow(u) {
     String(u.role || 'User'),
     String(u.status || 'Active'),
     "'" + String(u.created || ''),
-    formatWeaponLabelVN(u.weapon)
+    formatUserWeaponVN(u)
   ];
 }
 

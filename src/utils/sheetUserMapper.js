@@ -1,4 +1,4 @@
-import { normalizeUserWeapon } from '../data/weapons';
+import { normalizeUserWeapon, parseUserWeaponCell } from '../data/weapons';
 
 export const LEGACY_SYS_WEAPONS_ROW_ID = 999999999;
 export const LEGACY_SYS_WEAPONS_USERNAME = '__sys_weapons__';
@@ -28,10 +28,19 @@ export function toSheetUser(user) {
       ? 'admin'
       : cleanMomo || stripped;
 
+  const weapon = normalizeUserWeapon(user.weapon);
+  const weaponSource = weapon === 'unarmed' ? '' : user.weaponSource || 'self';
+  const weaponIssuer =
+    weapon !== 'unarmed' && weaponSource === 'issued'
+      ? String(user.weaponIssuer || '').trim()
+      : '';
+
   return {
     ...user,
     role: resolvedRole,
-    weapon: normalizeUserWeapon(user.weapon),
+    weapon,
+    weaponSource,
+    weaponIssuer,
     igId: cleanMomo,
     username: baseUsername
   };
@@ -67,17 +76,19 @@ export function fromSheetUser(rawUser) {
     role = 'Manager';
   }
 
-  const weapon = rawUser.weapon
-    ? normalizeUserWeapon(rawUser.weapon)
-    : prefixWeapon
-      ? normalizeUserWeapon(prefixWeapon)
-      : 'unarmed';
+  const parsedWeapon = parseUserWeaponCell(
+    rawUser.weaponLabel || rawUser.weapon || prefixWeapon,
+    rawUser.weaponSource || '',
+    rawUser.weaponIssuer || ''
+  );
 
   return {
     ...rawUser,
     username: cleanUsername || String(rawUser.igId || '').trim(),
     role,
-    weapon
+    weapon: parsedWeapon.weapon,
+    weaponSource: parsedWeapon.weaponSource,
+    weaponIssuer: parsedWeapon.weaponIssuer
   };
 }
 

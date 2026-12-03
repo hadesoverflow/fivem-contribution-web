@@ -10,6 +10,8 @@ import { useApp } from '../../hooks/useApp';
 
 export function MainLayout({ children }) {
   const {
+    users,
+    currentUser,
     isAdmin,
     sheetStatus,
     sheetError,
@@ -49,9 +51,12 @@ export function MainLayout({ children }) {
       {showModal === 'user' && (
         <UserModal
           initial={editing?.type === 'user' ? editing : null}
+          users={users}
+          currentUser={currentUser}
           isAdmin={isAdmin}
           onClose={closeModal}
           onSave={saveUser}
+          onWarn={notify}
         />
       )}
       {showModal === 'sheet' && <SheetSyncModal onClose={closeModal} />}

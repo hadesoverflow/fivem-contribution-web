@@ -7,6 +7,7 @@ import { createReportRecord } from '../services/contributionService';
 import { parseContributionsFromCsvText } from '../services/excelImportService';
 import { initialUsers } from '../data/initialUsers';
 import { normalizeUserWeapon } from '../data/weapons';
+import { formatNowVN } from '../utils/dateUtils';
 import {
   toSheetUser,
   fromSheetUser,
@@ -104,19 +105,31 @@ export function AppProvider({ children }) {
           if (hasLegacySysRow) {
             googleSheetApi
               .postAction({ action: 'deleteUser', id: LEGACY_SYS_WEAPONS_ROW_ID }, targetUrl)
-              .catch(() => {});
+              .catch(() => { });
           }
 
+          const remoteLogs = Array.isArray(data.weaponLogs) ? data.weaponLogs : [];
           const mergedUsers = realRawUsers.length
             ? realRawUsers.map(raw => {
-                const parsed = fromSheetUser(raw);
-                if (isRootAdminAccount(parsed) && String(raw.role || '').trim() !== 'Admin') {
-                  googleSheetApi
-                    .postAction({ action: 'saveUser', user: toSheetUser(parsed) }, targetUrl)
-                    .catch(() => {});
+              const parsed = fromSheetUser(raw);
+              if (parsed.weapon !== 'unarmed' && !parsed.weaponSource) {
+                const activeHold = remoteLogs.find(
+                  l => Number(l.userId) === Number(parsed.id) && l.status === 'Holding'
+                );
+                if (activeHold) {
+                  parsed.weaponSource = 'issued';
+                  parsed.weaponIssuer = activeHold.issuedBy || '';
+                } else {
+                  parsed.weaponSource = 'self';
                 }
-                return parsed;
-              })
+              }
+              if (isRootAdminAccount(parsed) && String(raw.role || '').trim() !== 'Admin') {
+                googleSheetApi
+                  .postAction({ action: 'saveUser', user: toSheetUser(parsed) }, targetUrl)
+                  .catch(() => { });
+              }
+              return parsed;
+            })
             : undefined;
 
           dispatch(
@@ -296,11 +309,20 @@ export function AppProvider({ children }) {
             : editing.role;
 
       const nextWeapon = normalizeUserWeapon(data.weapon ?? editing.weapon);
+      const nextWeaponSource =
+        nextWeapon === 'unarmed' ? '' : data.weaponSource === 'issued' ? 'issued' : 'self';
+      const nextWeaponIssuer =
+        nextWeapon !== 'unarmed' && nextWeaponSource === 'issued'
+          ? String(data.weaponIssuer || editing.weaponIssuer || '').trim()
+          : '';
+
       const updatedUser = {
         ...editing,
         ...data,
         role: nextRole,
         weapon: nextWeapon,
+        weaponSource: nextWeaponSource,
+        weaponIssuer: nextWeaponIssuer,
         igId: cleanMomo,
         username: editing.username === 'admin' && cleanMomo === '1000' ? 'admin' : cleanMomo,
         password: data.password || editing.password
@@ -311,28 +333,83 @@ export function AppProvider({ children }) {
           ...data,
           role: nextRole,
           weapon: nextWeapon,
+          weaponSource: nextWeaponSource,
+          weaponIssuer: nextWeaponIssuer,
           igId: cleanMomo,
           username: updatedUser.username
         })
       );
-      notify('Đã cập nhật tài khoản');
       pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
+
+      if (nextWeapon !== 'unarmed' && nextWeaponSource === 'issued') {
+        const alreadyHolding = state.weaponLogs.some(
+          l =>
+            Number(l.userId) === Number(editing.id) &&
+            l.weaponKey === nextWeapon &&
+            l.status === 'Holding'
+        );
+        if (!alreadyHolding) {
+          const autoLog = {
+            id: Date.now() + 1,
+            userId: editing.id,
+            igName: updatedUser.igName,
+            igId: cleanMomo,
+            weaponKey: nextWeapon,
+            qty: 1,
+            status: 'Holding',
+            issuedBy: nextWeaponIssuer,
+            date: formatNowVN(),
+            note: 'Cập nhật cấp phát từ Quản Lý Người Dùng'
+          };
+          dispatch(appActions.addWeaponLog(autoLog));
+          pushToSheet({ action: 'addWeaponLog', log: autoLog });
+        }
+      }
+
+      notify('Đã cập nhật tài khoản');
     } else {
       const nextRole = stats.isAdmin && data.role === 'Manager' ? 'Manager' : 'User';
       const nextWeapon = normalizeUserWeapon(data.weapon);
+      const nextWeaponSource =
+        nextWeapon === 'unarmed' ? '' : data.weaponSource === 'issued' ? 'issued' : 'self';
+      const nextWeaponIssuer =
+        nextWeapon !== 'unarmed' && nextWeaponSource === 'issued'
+          ? String(data.weaponIssuer || '').trim()
+          : '';
+
       const newUser = {
         ...data,
         igId: cleanMomo,
         username: cleanMomo,
         role: nextRole,
         weapon: nextWeapon,
+        weaponSource: nextWeaponSource,
+        weaponIssuer: nextWeaponIssuer,
         status: data.status || 'Active',
         id: Date.now(),
         created: new Date().toLocaleDateString('vi-VN')
       };
       dispatch(appActions.addUser(newUser));
-      notify('Đã tạo tài khoản thành viên');
       pushToSheet({ action: 'saveUser', user: toSheetUser(newUser) });
+
+      if (nextWeapon !== 'unarmed' && nextWeaponSource === 'issued') {
+        const autoLog = {
+          id: Date.now() + 1,
+          userId: newUser.id,
+          igName: newUser.igName,
+          igId: cleanMomo,
+          weaponKey: nextWeapon,
+          qty: 1,
+          status: 'Holding',
+          issuedBy: nextWeaponIssuer,
+          date: formatNowVN(),
+          note: 'Cấp phát khi đăng ký thành viên'
+        };
+        dispatch(appActions.addWeaponLog(autoLog));
+        pushToSheet({ action: 'addWeaponLog', log: autoLog });
+      }
+
+      notify('Đã tạo tài khoản thành viên');
     }
     closeModal();
   };
@@ -379,168 +456,188 @@ export function AppProvider({ children }) {
     pushToSheet({ action: 'addWeaponLog', log: logRecord });
 
     const recipient = state.users.find(u => Number(u.id) === Number(logRecord.userId));
-    if (recipient && normalizeUserWeapon(recipient.weapon) !== logRecord.weaponKey) {
-      dispatch(appActions.updateUser(recipient.id, { weapon: logRecord.weaponKey }));
-      pushToSheet({
-        action: 'saveUser',
-        user: toSheetUser({ ...recipient, weapon: logRecord.weaponKey })
-      });
-    }
-
-    notify(
-      `Đã cấp phát ${logRecord.qty} ${logRecord.weaponKey === 'machete' ? 'Machete' : 'Cờ Lê'} cho ${logRecord.igName} (bởi ${logRecord.issuedBy})`
-    );
-  };
-
-  const changeWeaponStatus = (id, status) => {
-    if (!stats.isStaff) return;
-    const target = state.weaponLogs.find(w => w.id === id);
-    if (!target || target.status === status) return;
-
-    const nextLogs = state.weaponLogs.map(w => (w.id === id ? { ...w, status } : w));
-    dispatch(appActions.updateWeaponLogStatus(id, status));
-    pushToSheet({ action: 'updateWeaponLogStatus', id, status });
-
-    const recipient = state.users.find(u => Number(u.id) === Number(target.userId));
-    if (recipient) {
-      const stillHolding = nextLogs.find(
-        l => Number(l.userId) === Number(recipient.id) && l.status === 'Holding'
-      );
-      const nextUserWeapon = stillHolding ? stillHolding.weaponKey : 'unarmed';
-      if (normalizeUserWeapon(recipient.weapon) !== nextUserWeapon) {
-        dispatch(appActions.updateUser(recipient.id, { weapon: nextUserWeapon }));
+      if (recipient) {
+        const weaponPatch = {
+          weapon: logRecord.weaponKey,
+          weaponSource: 'issued',
+          weaponIssuer: logRecord.issuedBy || ''
+        };
+        dispatch(appActions.updateUser(recipient.id, weaponPatch));
         pushToSheet({
           action: 'saveUser',
-          user: toSheetUser({ ...recipient, weapon: nextUserWeapon })
+        user: toSheetUser({ ...recipient, ...weaponPatch })
         });
       }
-    }
 
-    notify(status === 'Returned' ? 'Đã thu hồi vũ khí về kho' : 'Đã cập nhật trạng thái vũ khí');
-  };
+      notify(
+        `Đã cấp phát ${logRecord.qty} ${logRecord.weaponKey === 'machete' ? 'Machete' : 'Cờ Lê'} cho ${logRecord.igName} (bởi ${logRecord.issuedBy})`
+      );
+    };
 
-  const removeWeaponLog = id => {
-    if (!stats.isAdmin) return;
-    if (confirm('Bạn chắc chắn muốn xóa bản ghi vũ khí này?')) {
-      dispatch(appActions.deleteWeaponLog(id));
-      notify('Đã xóa bản ghi vũ khí');
-      pushToSheet({ action: 'deleteWeaponLog', id });
-    }
-  };
+    const changeWeaponStatus = (id, status) => {
+      if (!stats.isStaff) return;
+      const target = state.weaponLogs.find(w => w.id === id);
+      if (!target || target.status === status) return;
 
-  const connectSheetUrl = async newUrl => {
-    const clean = String(newUrl || '').trim();
-    if (!clean.startsWith('https://script.google.com/')) {
-      notify('URL không hợp lệ. Hãy dán link Web App bắt đầu bằng https://script.google.com/...');
-      return false;
-    }
-    googleSheetApi.setScriptUrl(clean);
-    setSheetUrl(clean);
-    return syncFromSheet(false, clean);
-  };
+      const nextLogs = state.weaponLogs.map(w => (w.id === id ? { ...w, status } : w));
+      dispatch(appActions.updateWeaponLogStatus(id, status));
+      pushToSheet({ action: 'updateWeaponLogStatus', id, status });
 
-  const disconnectSheet = () => {
-    googleSheetApi.setScriptUrl('');
-    const envUrl = googleSheetApi.getEnvScriptUrl();
-    setSheetUrl(envUrl);
-    if (!envUrl) {
-      setSheetStatus('local');
-      setSheetName('');
-      notify('Đã ngắt kết nối Google Sheet (chuyển về lưu trữ trình duyệt)');
-    } else {
-      notify('Đang dùng URL mặc định từ hệ thống');
-    }
-  };
+      const recipient = state.users.find(u => Number(u.id) === Number(target.userId));
+      if (recipient) {
+        const stillHolding = nextLogs.find(
+          l => Number(l.userId) === Number(recipient.id) && l.status === 'Holding'
+        );
+          if (stillHolding) {
+            const weaponPatch = {
+              weapon: stillHolding.weaponKey,
+              weaponSource: 'issued',
+              weaponIssuer: stillHolding.issuedBy || ''
+            };
+            dispatch(appActions.updateUser(recipient.id, weaponPatch));
+            pushToSheet({
+              action: 'saveUser',
+          user: toSheetUser({ ...recipient, ...weaponPatch })
+            });
+          } else if (recipient.weaponSource !== 'self') {
+            const weaponPatch = {
+              weapon: 'unarmed',
+              weaponSource: '',
+              weaponIssuer: ''
+            };
+            dispatch(appActions.updateUser(recipient.id, weaponPatch));
+            pushToSheet({
+              action: 'saveUser',
+              user: toSheetUser({ ...recipient, ...weaponPatch })
+            });
+          }
+        }
 
-  const pushAllToSheet = async () => {
-    if (!googleSheetApi.isConfigured()) {
-      notify('Vui lòng kết nối URL Google Apps Script trước.');
-      return;
-    }
-    setSheetStatus('syncing');
-    try {
-      await googleSheetApi.postAction({
-        action: 'seedAll',
-        users: state.users.map(toSheetUser),
+        notify(status === 'Returned' ? 'Đã thu hồi vũ khí về kho' : 'Đã cập nhật trạng thái vũ khí');
+      };
+
+      const removeWeaponLog = id => {
+        if (!stats.isAdmin) return;
+        if (confirm('Bạn chắc chắn muốn xóa bản ghi vũ khí này?')) {
+          dispatch(appActions.deleteWeaponLog(id));
+          notify('Đã xóa bản ghi vũ khí');
+          pushToSheet({ action: 'deleteWeaponLog', id });
+        }
+      };
+
+      const connectSheetUrl = async newUrl => {
+        const clean = String(newUrl || '').trim();
+        if (!clean.startsWith('https://script.google.com/')) {
+          notify('URL không hợp lệ. Hãy dán link Web App bắt đầu bằng https://script.google.com/...');
+          return false;
+        }
+        googleSheetApi.setScriptUrl(clean);
+        setSheetUrl(clean);
+        return syncFromSheet(false, clean);
+      };
+
+      const disconnectSheet = () => {
+        googleSheetApi.setScriptUrl('');
+        const envUrl = googleSheetApi.getEnvScriptUrl();
+        setSheetUrl(envUrl);
+        if (!envUrl) {
+          setSheetStatus('local');
+          setSheetName('');
+          notify('Đã ngắt kết nối Google Sheet (chuyển về lưu trữ trình duyệt)');
+        } else {
+          notify('Đang dùng URL mặc định từ hệ thống');
+        }
+      };
+
+      const pushAllToSheet = async () => {
+        if (!googleSheetApi.isConfigured()) {
+          notify('Vui lòng kết nối URL Google Apps Script trước.');
+          return;
+        }
+        setSheetStatus('syncing');
+        try {
+          await googleSheetApi.postAction({
+            action: 'seedAll',
+            users: state.users.map(toSheetUser),
+            reports: state.reports,
+            weaponStock: state.weaponStock,
+            weaponLogs: state.weaponLogs
+          });
+          setSheetStatus('connected');
+          setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
+          notify('Đã đẩy toàn bộ tài khoản & báo cáo hiện tại lên Google Sheet!');
+        } catch (err) {
+          setSheetStatus('error');
+          notify('Không thể đẩy dữ liệu: ' + (err.message || 'Lỗi kết nối'));
+        }
+      };
+
+      const importCsvReports = async csvText => {
+        try {
+          const imported = parseContributionsFromCsvText(csvText, state.users, currentUser);
+          if (imported.length === 0) {
+            notify('Không tìm thấy dòng dữ liệu hợp lệ trong file CSV.');
+            return 0;
+          }
+          dispatch(appActions.bulkAddReports(imported));
+          if (googleSheetApi.isConfigured()) {
+            await pushToSheet({ action: 'bulkAddReports', reports: imported });
+            notify(`Đã nhập ${imported.length} bản ghi từ Excel/CSV và đẩy lên Google Sheet!`);
+          } else {
+            notify(`Đã nhập ${imported.length} bản ghi từ file Excel/CSV!`);
+          }
+          return imported.length;
+        } catch (err) {
+          notify(err.message || 'Lỗi đọc file CSV');
+          return 0;
+        }
+      };
+
+      const value = {
+        users: state.users,
         reports: state.reports,
         weaponStock: state.weaponStock,
-        weaponLogs: state.weaponLogs
-      });
-      setSheetStatus('connected');
-      setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
-      notify('Đã đẩy toàn bộ tài khoản & báo cáo hiện tại lên Google Sheet!');
-    } catch (err) {
-      setSheetStatus('error');
-      notify('Không thể đẩy dữ liệu: ' + (err.message || 'Lỗi kết nối'));
+        weaponLogs: state.weaponLogs,
+        session: state.session,
+        page: state.page,
+        search: state.search,
+        currentUser,
+        ...stats,
+        toast,
+        notify,
+        showModal,
+        editing,
+        sheetUrl,
+        sheetStatus,
+        sheetName,
+        sheetFileUrl,
+        sheetError,
+        lastSyncTime,
+        login,
+        logout,
+        setPage,
+        setSearch,
+        openCreateReport,
+        openEditReport,
+        openCreateUser,
+        openEditUser,
+        openSheetModal,
+        closeModal,
+        saveReport,
+        deleteReport,
+        saveUser,
+        toggleUserLock,
+        deleteUser,
+        updateWeaponStock,
+        issueWeapon,
+        changeWeaponStatus,
+        removeWeaponLog,
+        syncFromSheet,
+        connectSheetUrl,
+        disconnectSheet,
+        pushAllToSheet,
+        importCsvReports
+      };
+
+      return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
     }
-  };
-
-  const importCsvReports = async csvText => {
-    try {
-      const imported = parseContributionsFromCsvText(csvText, state.users, currentUser);
-      if (imported.length === 0) {
-        notify('Không tìm thấy dòng dữ liệu hợp lệ trong file CSV.');
-        return 0;
-      }
-      dispatch(appActions.bulkAddReports(imported));
-      if (googleSheetApi.isConfigured()) {
-        await pushToSheet({ action: 'bulkAddReports', reports: imported });
-        notify(`Đã nhập ${imported.length} bản ghi từ Excel/CSV và đẩy lên Google Sheet!`);
-      } else {
-        notify(`Đã nhập ${imported.length} bản ghi từ file Excel/CSV!`);
-      }
-      return imported.length;
-    } catch (err) {
-      notify(err.message || 'Lỗi đọc file CSV');
-      return 0;
-    }
-  };
-
-  const value = {
-    users: state.users,
-    reports: state.reports,
-    weaponStock: state.weaponStock,
-    weaponLogs: state.weaponLogs,
-    session: state.session,
-    page: state.page,
-    search: state.search,
-    currentUser,
-    ...stats,
-    toast,
-    notify,
-    showModal,
-    editing,
-    sheetUrl,
-    sheetStatus,
-    sheetName,
-    sheetFileUrl,
-    sheetError,
-    lastSyncTime,
-    login,
-    logout,
-    setPage,
-    setSearch,
-    openCreateReport,
-    openEditReport,
-    openCreateUser,
-    openEditUser,
-    openSheetModal,
-    closeModal,
-    saveReport,
-    deleteReport,
-    saveUser,
-    toggleUserLock,
-    deleteUser,
-    updateWeaponStock,
-    issueWeapon,
-    changeWeaponStatus,
-    removeWeaponLog,
-    syncFromSheet,
-    connectSheetUrl,
-    disconnectSheet,
-    pushAllToSheet,
-    importCsvReports
-  };
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
-}

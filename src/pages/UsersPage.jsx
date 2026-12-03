@@ -4,7 +4,7 @@ import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { WeaponIcon } from '../components/ui/WeaponIcon';
 import { PaginationFooter } from '../components/ui/PaginationFooter';
 import { formatRoleLabel } from '../data/navigation';
-import { formatUserWeaponLabel, normalizeUserWeapon } from '../data/weapons';
+import { formatUserWeaponDetail, formatUserWeaponLabel, normalizeUserWeapon } from '../data/weapons';
 import { usePagination } from '../hooks/usePagination';
 import { useApp } from '../hooks/useApp';
 
@@ -24,20 +24,20 @@ export function UsersPage() {
   const filteredUsers = useMemo(
     () =>
       users.filter(u =>
-        (
-          u.igId +
-          ' ' +
-          u.igName +
-          ' ' +
-          u.username +
-          ' ' +
-          formatRoleLabel(u.role) +
-          ' ' +
-          formatUserWeaponLabel(u.weapon)
-        )
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      ),
+      (
+        u.igId +
+        ' ' +
+        u.igName +
+        ' ' +
+        u.username +
+        ' ' +
+        formatRoleLabel(u.role) +
+        ' ' +
+          formatUserWeaponDetail(u)
+      )
+        .toLowerCase()
+        .includes(search.toLowerCase())
+  ),
     [users, search]
   );
 
@@ -134,10 +134,24 @@ export function UsersPage() {
                           <span>Tay Không</span>
                         </span>
                       ) : (
-                        <span className={'user-weapon-pill ' + weaponKey}>
-                          <WeaponIcon type={weaponKey} variant="inline" />
-                          <b>{formatUserWeaponLabel(weaponKey)}</b>
-                        </span>
+                        <div className="user-weapon-cell">
+                          <span className={'user-weapon-pill ' + weaponKey}>
+                            <WeaponIcon type={weaponKey} variant="inline" />
+                            <b>{formatUserWeaponLabel(weaponKey)}</b>
+                          </span>
+                          <span
+                            className={
+                              'weapon-origin-tag ' +
+                              (u.weaponSource === 'issued' ? 'issued' : 'self')
+                            }
+                          >
+                            {u.weaponSource === 'issued'
+                              ? u.weaponIssuer
+                                ? `Được cấp · ${u.weaponIssuer}`
+                                : 'Được cấp'
+                              : 'Tự cấp'}
+                          </span>
+                        </div>
                       )}
                     </td>
                     <td>
