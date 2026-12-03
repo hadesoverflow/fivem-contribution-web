@@ -18,7 +18,7 @@ export const WEAPONS = [
 export const USER_WEAPON_OPTIONS = [
   { key: 'wrench', name: 'Cờ Lê', desc: 'Vũ khí cận chiến Cờ Lê' },
   { key: 'machete', name: 'Machete', desc: 'Vũ khí cận chiến Machete' },
-  { key: 'unarmed', name: 'Tay Không', desc: 'Chưa trang bị vũ khí' }
+  { key: 'unarmed', name: 'Tay Không', desc: 'Tay Không cận chiến' }
 ];
 
 export const ADMIN_ISSUERS = ['Anh Năm Nổ', 'Mr.Jacky', '9H'];
@@ -27,6 +27,7 @@ export function normalizeUserWeapon(val) {
   const v = String(val || '').trim().toLowerCase();
   if (v.includes('machete') || v.includes('machate')) return 'machete';
   if (v.includes('wrench') || v.includes('cờ lê') || v.includes('co le')) return 'wrench';
+  if (v.includes('unarmed') || v.includes('tay không') || v.includes('tay khong')) return 'unarmed';
   return 'unarmed';
 }
 
@@ -39,8 +40,18 @@ export function formatUserWeaponLabel(val) {
 
 export function parseSingleWeaponSegment(rawVal, fallbackSource = '', fallbackIssuer = '') {
   const str = String(rawVal || '').trim();
-  const weapon = normalizeUserWeapon(str);
-  if (weapon === 'unarmed') return null;
+  if (!str) return null;
+  const lower = str.toLowerCase();
+
+  let weapon = '';
+  if (lower.includes('machete') || lower.includes('machate')) weapon = 'machete';
+  else if (lower.includes('wrench') || lower.includes('cờ lê') || lower.includes('co le')) weapon = 'wrench';
+  else if (lower.includes('unarmed') || lower.includes('tay không') || lower.includes('tay khong')) weapon = 'unarmed';
+
+  if (!weapon) return null;
+  if (weapon === 'unarmed') {
+    return { key: 'unarmed', source: '', issuer: '' };
+  }
 
   let source = fallbackSource || 'self';
   let issuer = fallbackIssuer || '';
@@ -72,7 +83,8 @@ export function parseSingleWeaponSegment(rawVal, fallbackSource = '', fallbackIs
 }
 
 export function normalizeUserWeapons(userOrList) {
-  if (!userOrList) return [];
+  const defaultUnarmed = [{ key: 'unarmed', source: '', issuer: '' }];
+  if (!userOrList) return defaultUnarmed;
 
   if (Array.isArray(userOrList)) {
     const byKey = new Map();
@@ -83,14 +95,19 @@ export function normalizeUserWeapons(userOrList) {
         if (parsed) byKey.set(parsed.key, parsed);
       } else {
         const k = normalizeUserWeapon(entry.key || entry.weapon);
-        if (k !== 'unarmed') {
+        if (k === 'unarmed') {
+          byKey.set('unarmed', { key: 'unarmed', source: '', issuer: '' });
+        } else {
           const src = entry.source === 'issued' || entry.weaponSource === 'issued' ? 'issued' : 'self';
           const iss = src === 'issued' ? String(entry.issuer || entry.weaponIssuer || '').trim() : '';
           byKey.set(k, { key: k, source: src, issuer: iss });
         }
       }
     }
-    return ['wrench', 'machete'].filter(k => byKey.has(k)).map(k => byKey.get(k));
+    const ordered = ['wrench', 'machete', 'unarmed']
+      .filter(k => byKey.has(k))
+      .map(k => byKey.get(k));
+    return ordered.length > 0 ? ordered : defaultUnarmed;
   }
 
   if (Array.isArray(userOrList.weapons)) {
@@ -104,19 +121,23 @@ export function normalizeUserWeapons(userOrList) {
   }
 
   const rawText = labelText || String(userOrList.weapon || '').trim();
-  if (!rawText) return [];
+  if (!rawText) return defaultUnarmed;
 
   const single = parseSingleWeaponSegment(
     rawText,
     userOrList.weaponSource || '',
     userOrList.weaponIssuer || ''
   );
-  return single ? [single] : [];
+  return single ? [single] : defaultUnarmed;
 }
 
 export function pickPrimaryWeapon(weapons = []) {
   if (!Array.isArray(weapons) || weapons.length === 0) return null;
-  return weapons.find(w => w.source === 'issued') || weapons[0];
+  return (
+    weapons.find(w => w.key !== 'unarmed' && w.source === 'issued') ||
+    weapons.find(w => w.key !== 'unarmed') ||
+    weapons[0]
+  );
 }
 
 export function formatWeaponsForSheet(weaponsOrUser) {
@@ -124,6 +145,7 @@ export function formatWeaponsForSheet(weaponsOrUser) {
   if (list.length === 0) return 'Tay Không';
   return list
     .map(item => {
+      if (item.key === 'unarmed') return 'Tay Không';
       const base = formatUserWeaponLabel(item.key);
       if (item.source === 'issued') {
         return item.issuer ? `${base} (${item.issuer} cấp)` : `${base} (Được cấp)`;
@@ -138,6 +160,7 @@ export function formatUserWeaponDetail(user) {
   if (list.length === 0) return 'Tay Không';
   return list
     .map(item => {
+      if (item.key === 'unarmed') return 'Tay Không';
       const base = formatUserWeaponLabel(item.key);
       if (item.source === 'issued') {
         return item.issuer ? `${base} · ${item.issuer} cấp` : `${base} · Được cấp`;

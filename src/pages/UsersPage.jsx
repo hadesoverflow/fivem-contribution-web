@@ -128,18 +128,20 @@ export function UsersPage() {
                       </span>
                     </td>
                     <td>
-                      {userWeapons.length === 0 ? (
-                        <span className="user-weapon-pill icon-only unarmed" title="Tay Không">
-                          <WeaponIcon type="unarmed" variant="inline" />
-                        </span>
-                      ) : (
-                        <div className="user-weapon-multi-list" title={formatUserWeaponDetail(u)}>
-                          {userWeapons.map(item => (
-                            <div key={item.key} className="user-weapon-cell row">
-                              <span className={'user-weapon-pill icon-only ' + item.key}>
-                                <WeaponIcon type={item.key} variant="inline" />
-                              </span>
-                              <span
+                      <div className="user-weapon-multi-list horizontal" title={formatUserWeaponDetail(u)}>
+                        {userWeapons.map(item =>
+                          item.key === 'unarmed' ? (
+                            <span
+                              key="unarmed"
+                              className="user-weapon-pill icon-only unarmed"
+                              title="Tay Không"
+                            >
+                              <WeaponIcon type="unarmed" variant="inline" />
+                            </span>
+                          ) : (
+                            <span key={item.key} className={'user-weapon-combo ' + item.key}>
+                              <WeaponIcon type={item.key} variant="inline" />
+                              <em
                                 className={
                                   'weapon-origin-tag ' +
                                   (item.source === 'issued' ? 'issued' : 'self')
@@ -150,11 +152,11 @@ export function UsersPage() {
                                     ? `${item.issuer} cấp`
                                     : 'Được cấp'
                                   : 'Tự cấp'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                              </em>
+                            </span>
+                          )
+                        )}
+                      </div>
                     </td>
                     <td>
                       <span className={'status ' + (u.status === 'Active' ? 'approved' : 'rejected')}>

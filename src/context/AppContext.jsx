@@ -137,7 +137,7 @@ export function AppProvider({ children }) {
                     needsSheetHeal = true;
                   }
                 }
-                parsed.weapons = ['wrench', 'machete']
+                parsed.weapons = ['wrench', 'machete', 'unarmed']
                   .filter(k => byKey.has(k))
                   .map(k => byKey.get(k));
                 const primary = pickPrimaryWeapon(parsed.weapons);
@@ -492,7 +492,7 @@ export function AppProvider({ children }) {
         source: 'issued',
         issuer: logRecord.issuedBy || ''
       });
-      const nextWeapons = ['wrench', 'machete']
+      const nextWeapons = ['wrench', 'machete', 'unarmed']
         .filter(k => byKey.has(k))
         .map(k => byKey.get(k));
       const primary = pickPrimaryWeapon(nextWeapons);
@@ -526,8 +526,10 @@ export function AppProvider({ children }) {
 
       const recipient = state.users.find(u => Number(u.id) === Number(target.userId));
       if (recipient) {
-        const selfWeapons = normalizeUserWeapons(recipient).filter(w => w.source === 'self');
-        const byKey = new Map(selfWeapons.map(w => [w.key, w]));
+        const keptWeapons = normalizeUserWeapons(recipient).filter(
+          w => w.key === 'unarmed' || w.source === 'self'
+        );
+        const byKey = new Map(keptWeapons.map(w => [w.key, w]));
         for (const l of nextLogs) {
           if (Number(l.userId) === Number(recipient.id) && l.status === 'Holding') {
             byKey.set(l.weaponKey, {
@@ -537,7 +539,10 @@ export function AppProvider({ children }) {
             });
           }
         }
-        const nextWeapons = ['wrench', 'machete']
+        if (byKey.size === 0) {
+          byKey.set('unarmed', { key: 'unarmed', source: '', issuer: '' });
+        }
+        const nextWeapons = ['wrench', 'machete', 'unarmed']
           .filter(k => byKey.has(k))
           .map(k => byKey.get(k));
         const primary = pickPrimaryWeapon(nextWeapons);

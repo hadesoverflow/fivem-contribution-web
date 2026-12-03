@@ -40,14 +40,21 @@ export function UserModal({
     const existing = normalizeUserWeapons(initial);
     const map = {};
     for (const item of existing) {
-      const iss = String(item.issuer || '').trim();
-      const isMgr = Boolean(iss && !ADMIN_ISSUERS.includes(iss));
-      map[item.key] = {
-        source: item.source === 'issued' ? 'issued' : 'self',
-        issuerType: isMgr ? 'manager' : isAdmin ? 'admin' : 'manager',
-        adminIssuer: ADMIN_ISSUERS.includes(iss) ? iss : ADMIN_ISSUERS[0],
-        managerIssuer: isMgr ? iss : defaultManagerName
-      };
+      if (item.key === 'unarmed') {
+        map.unarmed = { active: true };
+      } else {
+        const iss = String(item.issuer || '').trim();
+        const isMgr = Boolean(iss && !ADMIN_ISSUERS.includes(iss));
+        map[item.key] = {
+          source: item.source === 'issued' ? 'issued' : 'self',
+          issuerType: isMgr ? 'manager' : isAdmin ? 'admin' : 'manager',
+          adminIssuer: ADMIN_ISSUERS.includes(iss) ? iss : ADMIN_ISSUERS[0],
+          managerIssuer: isMgr ? iss : defaultManagerName
+        };
+      }
+    }
+    if (Object.keys(map).length === 0) {
+      map.unarmed = { active: true };
     }
     return map;
   };
@@ -65,19 +72,19 @@ export function UserModal({
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const selectedKeys = ['wrench', 'machete'].filter(k => Boolean(weaponConfigs[k]));
-  const isUnarmed = selectedKeys.length === 0;
+  const armedSelectedKeys = ['wrench', 'machete'].filter(k => Boolean(weaponConfigs[k]));
   const isEditingAdmin = initial?.role === 'Admin';
 
   const toggleWeaponOption = key => {
-    if (key === 'unarmed') {
-      setWeaponConfigs({});
-      return;
-    }
     setWeaponConfigs(prev => {
       const next = { ...prev };
       if (next[key]) {
         delete next[key];
+        if (Object.keys(next).length === 0) {
+          next.unarmed = { active: true };
+        }
+      } else if (key === 'unarmed') {
+        next.unarmed = { active: true };
       } else {
         next[key] = {
           source: 'self',
@@ -112,9 +119,13 @@ export function UserModal({
         : 'User';
 
     const finalWeapons = [];
-    for (const wKey of ['wrench', 'machete']) {
+    for (const wKey of ['wrench', 'machete', 'unarmed']) {
       const cfg = weaponConfigs[wKey];
       if (!cfg) continue;
+      if (wKey === 'unarmed') {
+        finalWeapons.push({ key: 'unarmed', source: '', issuer: '' });
+        continue;
+      }
       const src = cfg.source === 'issued' ? 'issued' : 'self';
       let iss = '';
       if (src === 'issued') {
@@ -130,15 +141,22 @@ export function UserModal({
       finalWeapons.push({ key: wKey, source: src, issuer: iss });
     }
 
-    const primary = finalWeapons[0] || null;
+    if (finalWeapons.length === 0) {
+      finalWeapons.push({ key: 'unarmed', source: '', issuer: '' });
+    }
+
+    const primary =
+      finalWeapons.find(w => w.key !== 'unarmed' && w.source === 'issued') ||
+      finalWeapons.find(w => w.key !== 'unarmed') ||
+      finalWeapons[0];
 
     onSave({
       ...form,
       role: safeRole,
       weapons: finalWeapons,
       weapon: primary ? primary.key : 'unarmed',
-      weaponSource: primary ? primary.source : '',
-      weaponIssuer: primary ? primary.issuer : '',
+      weaponSource: primary && primary.key !== 'unarmed' ? primary.source : '',
+      weaponIssuer: primary && primary.key !== 'unarmed' ? primary.issuer : '',
       igName: cleanName,
       igId: cleanMomo,
       username: cleanMomo
@@ -161,10 +179,10 @@ export function UserModal({
         <p className="modal-desc">
           {initial
             ? isAdmin
-              ? 'Cập nhật Mã Momo, Tên IG, vai trò, vũ khí (chọn 1 hoặc nhiều) hoặc mật khẩu.'
-              : 'Cập nhật Mã Momo, Tên IG, vũ khí (chọn 1 hoặc nhiều) hoặc mật khẩu thành viên.'
+              ? 'Cập nhật Mã Momo, Tên IG, vai trò, vũ khí (có thể chọn cả 3 loại) hoặc mật khẩu.'
+              : 'Cập nhật Mã Momo, Tên IG, vũ khí (có thể chọn cả 3 loại) hoặc mật khẩu thành viên.'
             : isAdmin
-              ? 'Nhập Mã Momo, Tên IG, mật khẩu, chọn vai trò và vũ khí (có thể chọn nhiều).'
+              ? 'Nhập Mã Momo, Tên IG, mật khẩu, chọn vai trò và vũ khí (có thể chọn cả 3 loại).'
               : 'Nhập Mã Momo, Tên IG, mật khẩu và chọn vũ khí cho Member (User).'}
         </p>
 
@@ -252,10 +270,10 @@ export function UserModal({
           </>
         )}
 
-        <label className="field-label">Vũ khí (có thể chọn 1 hoặc nhiều)</label>
+        <label className="field-label">Vũ khí (có thể chọn cả 3 loại)</label>
         <div className="user-weapon-choice-grid">
           {USER_WEAPON_OPTIONS.map(opt => {
-            const isSelected = opt.key === 'unarmed' ? isUnarmed : Boolean(weaponConfigs[opt.key]);
+            const isSelected = Boolean(weaponConfigs[opt.key]);
             return (
               <button
                 key={opt.key}
@@ -277,7 +295,7 @@ export function UserModal({
           })}
         </div>
 
-        {selectedKeys.map(wKey => {
+        {armedSelectedKeys.map(wKey => {
           const cfg = weaponConfigs[wKey];
           return (
             <div key={wKey} className="weapon-origin-box">

@@ -457,8 +457,7 @@ function doPost(e) {
         const prevCell = String(userSheet.getRange(uRowIdx, 9).getDisplayValue() || '').trim();
         const parts = prevCell
           ? prevCell.split('|').map(function (s) { return s.trim(); }).filter(function (s) {
-              const pk = parseWeaponKey(s);
-              return pk !== 'unarmed' && pk !== key;
+              return Boolean(s) && parseWeaponKey(s) !== key;
             })
           : [];
         parts.push(newSegment);

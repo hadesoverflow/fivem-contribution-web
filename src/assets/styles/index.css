@@ -618,6 +618,39 @@ body,
   gap: 5px;
 }
 
+.user-weapon-multi-list.horizontal {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.user-weapon-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 4px 9px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 18, 30, 0.36);
+}
+
+.user-weapon-combo.wrench {
+  border-color: rgba(242, 196, 95, 0.48);
+  background: rgba(242, 196, 95, 0.1);
+}
+
+.user-weapon-combo.machete {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.user-weapon-combo em {
+  font-style: normal;
+  white-space: nowrap;
+}
+
 .user-weapon-cell {
   display: inline-flex;
   flex-direction: column;
