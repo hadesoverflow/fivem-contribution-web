@@ -1,9 +1,15 @@
 import { normalizeUserWeapon } from '../data/weapons';
 
-export const SYS_WEAPONS_ROW_ID = 999999999;
-export const SYS_WEAPONS_USERNAME = '__sys_weapons__';
+export const LEGACY_SYS_WEAPONS_ROW_ID = 999999999;
+export const LEGACY_SYS_WEAPONS_USERNAME = '__sys_weapons__';
 
 const PREFIX_REGEX = /^(adm|mgr|usr)(?:\+(wrench|machete|unarmed))?:(.*)$/i;
+
+function stripMetaPrefix(rawUsername) {
+  const str = String(rawUsername || '').trim();
+  const m = str.match(PREFIX_REGEX);
+  return m ? m[3].trim() : str;
+}
 
 export function toSheetUser(user) {
   if (!user) return user;
@@ -14,31 +20,12 @@ export function toSheetUser(user) {
       ? 'admin'
       : cleanMomo || stripped;
 
-  const weapon = normalizeUserWeapon(user.weapon);
-  let encodedUsername = baseUsername;
-
-  if (user.role === 'Manager') {
-    encodedUsername =
-      weapon !== 'unarmed' ? `mgr+${weapon}:${baseUsername}` : `mgr:${baseUsername}`;
-  } else if (user.role === 'Admin') {
-    encodedUsername =
-      weapon !== 'unarmed' ? `adm+${weapon}:${baseUsername}` : baseUsername;
-  } else if (weapon !== 'unarmed') {
-    encodedUsername = `usr+${weapon}:${baseUsername}`;
-  }
-
   return {
     ...user,
-    weapon,
+    weapon: normalizeUserWeapon(user.weapon),
     igId: cleanMomo,
-    username: encodedUsername
+    username: baseUsername
   };
-}
-
-function stripMetaPrefix(rawUsername) {
-  const str = String(rawUsername || '').trim();
-  const m = str.match(PREFIX_REGEX);
-  return m ? m[3].trim() : str;
 }
 
 export function fromSheetUser(rawUser) {
@@ -66,65 +53,34 @@ export function fromSheetUser(rawUser) {
     role = 'Manager';
   }
 
-  const weapon = prefixWeapon
-    ? normalizeUserWeapon(prefixWeapon)
-    : normalizeUserWeapon(rawUser.weapon);
+  const weapon = rawUser.weapon
+    ? normalizeUserWeapon(rawUser.weapon)
+    : prefixWeapon
+      ? normalizeUserWeapon(prefixWeapon)
+      : 'unarmed';
 
   return {
     ...rawUser,
     username: cleanUsername || String(rawUser.igId || '').trim(),
     role,
-    weapon,
-    hasSheetManagerMarker:
-      rawRole === 'Manager' ||
-      normalizedRole === 'manager' ||
-      normalizedRole === 'quản lý' ||
-      prefixRole === 'mgr'
+    weapon
   };
 }
 
-export function buildSysWeaponsRow(weaponStock, weaponLogs) {
-  const safeStock = {
-    wrench: Math.max(0, Number(weaponStock?.wrench) || 0),
-    machete: Math.max(0, Number(weaponStock?.machete) || 0)
-  };
-  const safeLogs = Array.isArray(weaponLogs) ? weaponLogs.slice(0, 200) : [];
-  return {
-    id: SYS_WEAPONS_ROW_ID,
-    username: SYS_WEAPONS_USERNAME,
-    password: JSON.stringify({ stock: safeStock, logs: safeLogs }),
-    igId: 'SYS_WPN',
-    igName: 'Kho Vũ Khí Hệ Thống',
-    role: 'User',
-    status: 'Locked',
-    created: '01/12/2026'
-  };
-}
-
-export function extractSheetUsersAndWeapons(rawUsers = []) {
-  let embeddedWeapons = null;
+export function filterOutLegacySysRows(rawUsers = []) {
+  let hasLegacySysRow = false;
   const realRawUsers = [];
 
   for (const r of rawUsers) {
     if (
-      String(r?.username || '').trim() === SYS_WEAPONS_USERNAME ||
-      Number(r?.id) === SYS_WEAPONS_ROW_ID
+      String(r?.username || '').trim() === LEGACY_SYS_WEAPONS_USERNAME ||
+      Number(r?.id) === LEGACY_SYS_WEAPONS_ROW_ID
     ) {
-      try {
-        const parsed = JSON.parse(String(r.password || '{}'));
-        if (parsed && typeof parsed === 'object') {
-          embeddedWeapons = {
-            weaponStock: parsed.stock || { wrench: 0, machete: 0 },
-            weaponLogs: Array.isArray(parsed.logs) ? parsed.logs : []
-          };
-        }
-      } catch {
-        // Ignore malformed system row
-      }
+      hasLegacySysRow = true;
       continue;
     }
     realRawUsers.push(r);
   }
 
-  return { realRawUsers, embeddedWeapons };
+  return { realRawUsers, hasLegacySysRow };
 }

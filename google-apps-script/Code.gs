@@ -1,24 +1,21 @@
-const SHEET_REPORTS = 'Reports';
 const SHEET_USERS = 'Users';
-const SHEET_WEAPONS = 'Weapons';
-const SHEET_WEAPON_STOCK = 'WeaponStock';
+const SHEET_REPORTS = 'Reports';
+const SHEET_ARMORY = 'System Armory';
 
 const REPORT_HEADERS = [
-  'ID', 'UserID', 'Mã IG', 'Tên IG',
+  'ID', 'UserID', 'Mã Momo', 'Tên IG',
   'Hoa Mỹ Nhân', 'Lá Hoa Mỹ Nhân', 'Trái Đu Đủ', 'Lá Đu Đủ',
   'Mảnh Tinh Thạch', 'Trái Bom', 'Thẻ Cần Thủ', 'Thẻ Đá', 'Băng Gạc Trắng',
   'Tổng Số Lượng', 'Tiền IG', 'Thời Gian', 'Ghi Chú'
 ];
 
 const USER_HEADERS = [
-  'ID', 'Username', 'Password', 'Mã IG', 'Tên IG', 'Vai Trò', 'Trạng Thái', 'Ngày Tạo'
+  'ID', 'Username', 'Password', 'Mã Momo', 'Tên IG', 'Vai Trò', 'Trạng Thái', 'Ngày Tạo', 'Vũ Khí'
 ];
 
-const WEAPON_LOG_HEADERS = [
+const ARMORY_HEADERS = [
   'ID', 'UserID', 'Mã Momo', 'Tên IG', 'Loại Vũ Khí', 'Số Lượng', 'Trạng Thái', 'Người Cấp', 'Thời Gian', 'Ghi Chú'
 ];
-
-const WEAPON_STOCK_HEADERS = ['Cờ Lê', 'Machete'];
 
 const ITEM_KEYS = [
   'flower', 'leafFlower', 'papaya', 'papayaLeaf',
@@ -48,24 +45,99 @@ function ensureSheet(ss, name, headers) {
     const headerRange = sheet.getRange(1, 1, 1, headers.length);
     headerRange.setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffd56b');
     sheet.setFrozenRows(1);
+  } else if (name === SHEET_USERS) {
+    const col9 = String(sheet.getRange(1, 9).getDisplayValue() || '').trim();
+    if (!col9) {
+      sheet
+        .getRange(1, 9)
+        .setValue('Vũ Khí')
+        .setFontWeight('bold')
+        .setBackground('#1e293b')
+        .setFontColor('#ffd56b');
+    }
   }
   return sheet;
 }
 
+function ensureArmorySheet(ss) {
+  let sheet = ss.getSheetByName(SHEET_ARMORY);
+  if (!sheet) sheet = ss.insertSheet(SHEET_ARMORY);
+  if (sheet.getLastRow() < 2) {
+    const stockRow = ['TỒN KHO CỜ LÊ', 0, 'TỒN KHO MACHETE', 0, '', '', '', '', '', ''];
+    sheet.getRange(1, 1, 1, ARMORY_HEADERS.length).setValues([stockRow]);
+    sheet.getRange(1, 1, 1, ARMORY_HEADERS.length).setBackground('#0f172a').setFontColor('#e2e8f0').setFontWeight('bold');
+    sheet.getRange(1, 1).setFontColor('#ffd56b');
+    sheet.getRange(1, 3).setFontColor('#ffd56b');
+    sheet.getRange(1, 2).setFontColor('#4ade80').setHorizontalAlignment('center');
+    sheet.getRange(1, 4).setFontColor('#4ade80').setHorizontalAlignment('center');
+
+    sheet.getRange(2, 1, 1, ARMORY_HEADERS.length).setValues([ARMORY_HEADERS]);
+    sheet.getRange(2, 1, 1, ARMORY_HEADERS.length).setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffd56b');
+    sheet.setFrozenRows(2);
+  }
+  return sheet;
+}
+
+function cleanupLegacySysRow(userSheet) {
+  const lastRow = userSheet.getLastRow();
+  if (lastRow <= 1) return;
+  const rows = userSheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const idVal = String(rows[i][0] || '').trim();
+    const uVal = String(rows[i][1] || '').trim();
+    if (idVal === '999999999' || uVal === '__sys_weapons__') {
+      userSheet.deleteRow(i + 2);
+    }
+  }
+}
+
+function parseWeaponKey(val) {
+  const v = String(val || '').trim().toLowerCase();
+  if (v === 'wrench' || v === 'cờ lê' || v === 'co le') return 'wrench';
+  if (v === 'machete' || v === 'machate') return 'machete';
+  return 'unarmed';
+}
+
+function formatWeaponLabelVN(key) {
+  const k = parseWeaponKey(key);
+  if (k === 'wrench') return 'Cờ Lê';
+  if (k === 'machete') return 'Machete';
+  return 'Tay Không';
+}
+
+function parseArmoryStatus(val) {
+  const v = String(val || '').trim().toLowerCase();
+  if (v === 'returned' || v === 'đã thu hồi' || v === 'da thu hoi') return 'Returned';
+  if (v === 'lost' || v === 'bị mất' || v === 'bi mat') return 'Lost';
+  return 'Holding';
+}
+
+function formatArmoryStatusVN(status) {
+  if (status === 'Returned') return 'Đã thu hồi';
+  if (status === 'Lost') return 'Bị mất';
+  return 'Đang giữ';
+}
+
 function readAllUsers(sheet) {
+  cleanupLegacySysRow(sheet);
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) return [];
-  const display = sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getDisplayValues();
+  const maxCols = Math.max(USER_HEADERS.length, sheet.getLastColumn());
+  const display = sheet.getRange(2, 1, lastRow - 1, maxCols).getDisplayValues();
   const users = [];
   for (let i = 0; i < display.length; i++) {
     const r = display[i];
     const rawUsername = String(r[1] || '').trim();
+    if (rawUsername === '__sys_weapons__' || String(r[0] || '').trim() === '999999999') continue;
+
     const prefixMatch = rawUsername.match(/^(adm|mgr|usr)(?:\+(wrench|machete|unarmed))?:(.*)$/i);
     const prefixRole = prefixMatch ? prefixMatch[1].toLowerCase() : '';
-    const prefixWeapon = prefixMatch && prefixMatch[2] ? prefixMatch[2].toLowerCase() : 'unarmed';
+    const prefixWeapon = prefixMatch && prefixMatch[2] ? prefixMatch[2].toLowerCase() : '';
     const cleanUsername = prefixMatch ? prefixMatch[3].trim() : rawUsername;
+
     const igName = String(r[4] || '').trim();
     if (!cleanUsername && !igName) continue;
+
     const roleCell = String(r[5] || '').trim();
     const roleLower = roleCell.toLowerCase();
     const resolvedRole =
@@ -75,14 +147,21 @@ function readAllUsers(sheet) {
           ? 'Manager'
           : 'User';
 
+    const weaponCell = String(r[8] || '').trim();
+    const resolvedWeapon = weaponCell
+      ? parseWeaponKey(weaponCell)
+      : prefixWeapon
+        ? parseWeaponKey(prefixWeapon)
+        : 'unarmed';
+
     users.push({
       id: Number(r[0]) || i + 1,
-      username: rawUsername || igName.toLowerCase().replace(/\s+/g, ''),
+      username: cleanUsername || igName.toLowerCase().replace(/\s+/g, ''),
       password: String(r[2] || 'user123'),
       igId: String(r[3] || String(1000 + i + 1)).trim(),
       igName: igName || cleanUsername,
       role: resolvedRole,
-      weapon: prefixWeapon,
+      weapon: resolvedWeapon,
       status: String(r[6] || 'Active').trim() === 'Locked' ? 'Locked' : 'Active',
       created: String(r[7] || '01/11/2026').trim()
     });
@@ -134,19 +213,23 @@ function readAllReports(sheet, users) {
   return reports;
 }
 
-function readWeaponStock(sheet) {
-  if (sheet.getLastRow() <= 1) return { wrench: 0, machete: 0 };
-  const row = sheet.getRange(2, 1, 1, 2).getValues()[0];
+function readArmoryStock(armorySheet) {
+  const row1 = armorySheet.getRange(1, 1, 1, 4).getValues()[0];
   return {
-    wrench: Math.max(0, Number(row[0]) || 0),
-    machete: Math.max(0, Number(row[1]) || 0)
+    wrench: Math.max(0, Number(row1[1]) || 0),
+    machete: Math.max(0, Number(row1[3]) || 0)
   };
 }
 
-function readWeaponLogs(sheet) {
-  const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return [];
-  const display = sheet.getRange(2, 1, lastRow - 1, WEAPON_LOG_HEADERS.length).getDisplayValues();
+function writeArmoryStock(armorySheet, wrench, machete) {
+  armorySheet.getRange(1, 2).setValue(Math.max(0, Number(wrench) || 0));
+  armorySheet.getRange(1, 4).setValue(Math.max(0, Number(machete) || 0));
+}
+
+function readArmoryLogs(armorySheet) {
+  const lastRow = armorySheet.getLastRow();
+  if (lastRow <= 2) return [];
+  const display = armorySheet.getRange(3, 1, lastRow - 2, ARMORY_HEADERS.length).getDisplayValues();
   const logs = [];
   for (let i = 0; i < display.length; i++) {
     const r = display[i];
@@ -156,9 +239,9 @@ function readWeaponLogs(sheet) {
       userId: Number(r[1]) || 0,
       igId: String(r[2] || '').trim(),
       igName: String(r[3] || '').trim(),
-      weaponKey: String(r[4] || '').trim() === 'machete' ? 'machete' : 'wrench',
+      weaponKey: parseWeaponKey(r[4]) === 'machete' ? 'machete' : 'wrench',
       qty: Math.max(1, Number(r[5]) || 1),
-      status: String(r[6] || 'Holding').trim(),
+      status: parseArmoryStatus(r[6]),
       issuedBy: String(r[7] || '').trim(),
       date: String(r[8] || '').trim(),
       note: String(r[9] || '').trim()
@@ -180,28 +263,41 @@ function reportToRow(r) {
 
 function userToRow(u) {
   return [
-    u.id, String(u.username || ''), String(u.password || ''),
-    "'" + String(u.igId || ''), String(u.igName || ''),
-    String(u.role || 'User'), String(u.status || 'Active'), "'" + String(u.created || '')
+    u.id,
+    String(u.username || ''),
+    String(u.password || ''),
+    "'" + String(u.igId || ''),
+    String(u.igName || ''),
+    String(u.role || 'User'),
+    String(u.status || 'Active'),
+    "'" + String(u.created || ''),
+    formatWeaponLabelVN(u.weapon)
   ];
 }
 
-function weaponLogToRow(w) {
+function armoryLogToRow(w) {
   return [
-    w.id, w.userId || '', "'" + String(w.igId || ''), String(w.igName || ''),
-    String(w.weaponKey || 'wrench'), Number(w.qty) || 1,
-    String(w.status || 'Holding'), String(w.issuedBy || ''),
-    "'" + String(w.date || ''), String(w.note || '')
+    w.id,
+    w.userId || '',
+    "'" + String(w.igId || ''),
+    String(w.igName || ''),
+    w.weaponKey === 'machete' ? 'Machete' : 'Cờ Lê',
+    Math.max(1, Number(w.qty) || 1),
+    formatArmoryStatusVN(w.status),
+    String(w.issuedBy || ''),
+    "'" + String(w.date || ''),
+    String(w.note || '')
   ];
 }
 
-function findRowById(sheet, id) {
+function findRowById(sheet, id, startRow) {
+  const firstDataRow = startRow || 2;
   const lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return -1;
-  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+  if (lastRow < firstDataRow) return -1;
+  const ids = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, 1).getDisplayValues();
   const target = String(id).trim();
   for (let i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]).trim() === target) return i + 2;
+    if (String(ids[i][0]).trim() === target) return i + firstDataRow;
   }
   return -1;
 }
@@ -215,12 +311,13 @@ function doGet() {
     const ss = getSpreadsheet();
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
-    const weaponSheet = ensureSheet(ss, SHEET_WEAPONS, WEAPON_LOG_HEADERS);
-    const stockSheet = ensureSheet(ss, SHEET_WEAPON_STOCK, WEAPON_STOCK_HEADERS);
+    const armorySheet = ensureArmorySheet(ss);
+
     const users = readAllUsers(userSheet);
     const reports = readAllReports(reportSheet, users);
-    const weaponLogs = readWeaponLogs(weaponSheet);
-    const weaponStock = readWeaponStock(stockSheet);
+    const weaponStock = readArmoryStock(armorySheet);
+    const weaponLogs = readArmoryLogs(armorySheet);
+
     return jsonResponse({
       ok: true,
       sheetName: ss.getName(),
@@ -245,11 +342,10 @@ function doPost(e) {
     const ss = getSpreadsheet();
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
-    const weaponSheet = ensureSheet(ss, SHEET_WEAPONS, WEAPON_LOG_HEADERS);
-    const stockSheet = ensureSheet(ss, SHEET_WEAPON_STOCK, WEAPON_STOCK_HEADERS);
+    const armorySheet = ensureArmorySheet(ss);
 
     if (action === 'addReport') {
-      reportSheet.insertRowBefore(2);
+      reportSheet.insertRowAfter(1);
       reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setValues([reportToRow(payload.report)]);
       reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
       return jsonResponse({ ok: true });
@@ -257,7 +353,7 @@ function doPost(e) {
     if (action === 'bulkAddReports') {
       const list = payload.reports || [];
       if (list.length > 0) {
-        reportSheet.insertRowsBefore(2, list.length);
+        reportSheet.insertRowsAfter(1, list.length);
         const rows = list.map(reportToRow);
         reportSheet.getRange(2, 1, rows.length, REPORT_HEADERS.length).setValues(rows);
         reportSheet.getRange(2, 1, rows.length, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
@@ -266,80 +362,113 @@ function doPost(e) {
     }
     if (action === 'updateReport') {
       const r = payload.report;
-      const rowIdx = findRowById(reportSheet, r.id);
+      const rowIdx = findRowById(reportSheet, r.id, 2);
       if (rowIdx > 0) reportSheet.getRange(rowIdx, 1, 1, REPORT_HEADERS.length).setValues([reportToRow(r)]);
       else {
-        reportSheet.insertRowBefore(2);
+        reportSheet.insertRowAfter(1);
         reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setValues([reportToRow(r)]);
+        reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
       }
       return jsonResponse({ ok: true });
     }
     if (action === 'deleteReport') {
-      const rowIdx = findRowById(reportSheet, payload.id);
+      const rowIdx = findRowById(reportSheet, payload.id, 2);
       if (rowIdx > 0) reportSheet.deleteRow(rowIdx);
       return jsonResponse({ ok: true });
     }
     if (action === 'saveUser') {
       const u = payload.user;
-      const rowIdx = findRowById(userSheet, u.id);
+      if (String(u.username || '') === '__sys_weapons__' || String(u.id) === '999999999') {
+        cleanupLegacySysRow(userSheet);
+        return jsonResponse({ ok: true });
+      }
+      const rowIdx = findRowById(userSheet, u.id, 2);
       if (rowIdx > 0) userSheet.getRange(rowIdx, 1, 1, USER_HEADERS.length).setValues([userToRow(u)]);
       else userSheet.appendRow(userToRow(u));
       return jsonResponse({ ok: true });
     }
     if (action === 'deleteUser') {
-      const rowIdx = findRowById(userSheet, payload.id);
+      const rowIdx = findRowById(userSheet, payload.id, 2);
       if (rowIdx > 0) userSheet.deleteRow(rowIdx);
       return jsonResponse({ ok: true });
     }
     if (action === 'saveWeaponStock') {
       const st = payload.weaponStock || {};
-      stockSheet.getRange(2, 1, 1, 2).setValues([[Number(st.wrench) || 0, Number(st.machete) || 0]]);
+      writeArmoryStock(armorySheet, st.wrench, st.machete);
       return jsonResponse({ ok: true });
     }
     if (action === 'addWeaponLog') {
       const log = payload.log;
-      weaponSheet.insertRowBefore(2);
-      weaponSheet.getRange(2, 1, 1, WEAPON_LOG_HEADERS.length).setValues([weaponLogToRow(log)]);
-      weaponSheet.getRange(2, 1, 1, WEAPON_LOG_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
-      const curStock = readWeaponStock(stockSheet);
+      armorySheet.insertRowAfter(2);
+      armorySheet.getRange(3, 1, 1, ARMORY_HEADERS.length).setValues([armoryLogToRow(log)]);
+      armorySheet.getRange(3, 1, 1, ARMORY_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
+
+      const curStock = readArmoryStock(armorySheet);
       const key = log.weaponKey === 'machete' ? 'machete' : 'wrench';
       curStock[key] = Math.max(0, (Number(curStock[key]) || 0) - (Number(log.qty) || 1));
-      stockSheet.getRange(2, 1, 1, 2).setValues([[curStock.wrench, curStock.machete]]);
+      writeArmoryStock(armorySheet, curStock.wrench, curStock.machete);
       return jsonResponse({ ok: true });
     }
     if (action === 'updateWeaponLogStatus') {
-      const rowIdx = findRowById(weaponSheet, payload.id);
+      const rowIdx = findRowById(armorySheet, payload.id, 3);
       if (rowIdx > 0) {
-        const curRow = weaponSheet.getRange(rowIdx, 1, 1, WEAPON_LOG_HEADERS.length).getDisplayValues()[0];
-        const prevStatus = String(curRow[6] || 'Holding').trim();
-        const nextStatus = String(payload.status || 'Holding').trim();
-        const wKey = String(curRow[4] || '').trim() === 'machete' ? 'machete' : 'wrench';
+        const curRow = armorySheet.getRange(rowIdx, 1, 1, ARMORY_HEADERS.length).getDisplayValues()[0];
+        const prevStatus = parseArmoryStatus(curRow[6]);
+        const nextStatus = parseArmoryStatus(payload.status);
+        const wKey = parseWeaponKey(curRow[4]) === 'machete' ? 'machete' : 'wrench';
         const qty = Math.max(1, Number(curRow[5]) || 1);
         if (prevStatus !== nextStatus) {
-          const curStock = readWeaponStock(stockSheet);
+          const curStock = readArmoryStock(armorySheet);
           if (prevStatus === 'Holding' && nextStatus === 'Returned') {
             curStock[wKey] = (Number(curStock[wKey]) || 0) + qty;
           } else if (prevStatus === 'Returned' && nextStatus === 'Holding') {
             curStock[wKey] = Math.max(0, (Number(curStock[wKey]) || 0) - qty);
           }
-          stockSheet.getRange(2, 1, 1, 2).setValues([[curStock.wrench, curStock.machete]]);
-          weaponSheet.getRange(rowIdx, 7).setValue(nextStatus);
+          writeArmoryStock(armorySheet, curStock.wrench, curStock.machete);
+          armorySheet.getRange(rowIdx, 7).setValue(formatArmoryStatusVN(nextStatus));
         }
       }
       return jsonResponse({ ok: true });
     }
     if (action === 'deleteWeaponLog') {
-      const rowIdx = findRowById(weaponSheet, payload.id);
-      if (rowIdx > 0) weaponSheet.deleteRow(rowIdx);
+      const rowIdx = findRowById(armorySheet, payload.id, 3);
+      if (rowIdx > 0) armorySheet.deleteRow(rowIdx);
       return jsonResponse({ ok: true });
     }
     if (action === 'seedAll') {
-      const users = payload.users || [];
+      const users = (payload.users || []).filter(function (u) {
+        return String(u.username || '') !== '__sys_weapons__' && String(u.id) !== '999999999';
+      });
       const reports = payload.reports || [];
-      if (userSheet.getLastRow() > 1) userSheet.getRange(2, 1, userSheet.getLastRow() - 1, USER_HEADERS.length).clearContent();
-      if (users.length > 0) userSheet.getRange(2, 1, users.length, USER_HEADERS.length).setValues(users.map(userToRow));
-      if (reportSheet.getLastRow() > 1) reportSheet.getRange(2, 1, reportSheet.getLastRow() - 1, REPORT_HEADERS.length).clearContent();
-      if (reports.length > 0) reportSheet.getRange(2, 1, reports.length, REPORT_HEADERS.length).setValues(reports.map(reportToRow));
+      const weaponStock = payload.weaponStock;
+      const weaponLogs = payload.weaponLogs;
+
+      cleanupLegacySysRow(userSheet);
+      if (userSheet.getLastRow() > 1) {
+        userSheet.getRange(2, 1, userSheet.getLastRow() - 1, Math.max(USER_HEADERS.length, userSheet.getLastColumn())).clearContent();
+      }
+      if (users.length > 0) {
+        userSheet.getRange(2, 1, users.length, USER_HEADERS.length).setValues(users.map(userToRow));
+      }
+
+      if (reportSheet.getLastRow() > 1) {
+        reportSheet.getRange(2, 1, reportSheet.getLastRow() - 1, REPORT_HEADERS.length).clearContent();
+      }
+      if (reports.length > 0) {
+        reportSheet.getRange(2, 1, reports.length, REPORT_HEADERS.length).setValues(reports.map(reportToRow));
+      }
+
+      if (weaponStock) {
+        writeArmoryStock(armorySheet, weaponStock.wrench, weaponStock.machete);
+      }
+      if (Array.isArray(weaponLogs)) {
+        if (armorySheet.getLastRow() > 2) {
+          armorySheet.getRange(3, 1, armorySheet.getLastRow() - 2, ARMORY_HEADERS.length).clearContent();
+        }
+        if (weaponLogs.length > 0) {
+          armorySheet.getRange(3, 1, weaponLogs.length, ARMORY_HEADERS.length).setValues(weaponLogs.map(armoryLogToRow));
+        }
+      }
       return jsonResponse({ ok: true });
     }
     return jsonResponse({ ok: false, error: 'Unknown action: ' + action });

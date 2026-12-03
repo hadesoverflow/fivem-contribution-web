@@ -394,8 +394,18 @@ function IssueWeaponModal({
     return nonAdmins.length > 0 ? nonAdmins : users;
   }, [users]);
 
+  const managerOptions = useMemo(
+    () => users.filter(u => u.role === 'Manager'),
+    [users]
+  );
+
   const [weaponKey, setWeaponKey] = useState(defaultWeapon || 'wrench');
+  const [issuerType, setIssuerType] = useState(() => (isAdmin ? 'admin' : 'manager'));
   const [adminIssuer, setAdminIssuer] = useState(ADMIN_ISSUERS[0]);
+  const [managerIssuer, setManagerIssuer] = useState(() => {
+    if (!isAdmin && currentUser?.igName) return currentUser.igName;
+    return managerOptions[0]?.igName || '';
+  });
   const [selectedUserId, setSelectedUserId] = useState(() => String(recipientOptions[0]?.id || ''));
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
@@ -405,11 +415,20 @@ function IssueWeaponModal({
   const handleSubmit = e => {
     e.preventDefault();
     if (!chosenMember) {
-      onWarn?.('Vui lòng chọn thành viên nhận vũ khí.');
+      onWarn?.('Vui lòng chọn người nhận vũ khí.');
       return;
     }
+    const issuedByName =
+      issuerType === 'admin'
+        ? adminIssuer
+        : (managerIssuer || (!isAdmin ? currentUser?.igName : '') || '').trim();
+
+    if (!issuedByName) {
+      onWarn?.('Chưa có tài khoản Quản Lý nào để chọn người cấp.');
+      return;
+    }
+
     const numQty = Math.max(1, Number(qty) || 1);
-    const issuedByName = isAdmin ? adminIssuer : currentUser.igName;
 
     onSave({
       id: Date.now(),
@@ -439,9 +458,7 @@ function IssueWeaponModal({
         </div>
 
         <p className="modal-desc">
-          {isAdmin
-            ? 'Chọn loại vũ khí, người cấp phát (Admin) và thành viên nhận từ kho Gang.'
-            : 'Quản Lý chọn loại vũ khí và thành viên nhận vũ khí từ kho của Gang.'}
+          Chọn loại vũ khí, người cấp (Admin hoặc Quản Lý) và người nhận từ kho của Gang.
         </p>
 
         <label className="field-label">Chọn vũ khí</label>
@@ -465,10 +482,32 @@ function IssueWeaponModal({
           ))}
         </div>
 
-        <label className="field-label">
-          {isAdmin ? 'Người cấp (Admin)' : 'Người cấp (Quản Lý)'}
-        </label>
-        {isAdmin ? (
+        <div className="issuer-head-row">
+          <label className="field-label" style={{ margin: 0 }}>Người cấp</label>
+          <div className="rank-metric-tabs issuer-type-tabs">
+            <button
+              type="button"
+              className={'metric-tab ' + (issuerType === 'admin' ? 'active' : '')}
+              onClick={() => setIssuerType('admin')}
+            >
+              👑 Admin cấp
+            </button>
+            <button
+              type="button"
+              className={'metric-tab ' + (issuerType === 'manager' ? 'active' : '')}
+              onClick={() => {
+                setIssuerType('manager');
+                if (!managerIssuer && managerOptions[0]?.igName) {
+                  setManagerIssuer(managerOptions[0].igName);
+                }
+              }}
+            >
+              🛡️ Quản Lý cấp
+            </button>
+          </div>
+        </div>
+
+        {issuerType === 'admin' ? (
           <div className="admin-issuer-grid">
             {ADMIN_ISSUERS.map(name => {
               const active = adminIssuer === name;
@@ -490,17 +529,48 @@ function IssueWeaponModal({
               );
             })}
           </div>
-        ) : (
-          <div className="role-choice-grid" style={{ gridTemplateColumns: '1fr' }}>
-            <div className="role-choice-card selected manager" style={{ cursor: 'default' }}>
-              <Shield size={17} />
-              <div>
-                <b>{currentUser.igName}</b>
-                <small>Quản Lý cấp phát vũ khí · Momo: {currentUser.igId}</small>
-              </div>
-              <span className="role-check"><Check size={11} /></span>
-            </div>
+        ) : managerOptions.length === 0 ? (
+          <div className="empty-manager-note">
+            Chưa có tài khoản vai trò Quản Lý nào trong hệ thống.
           </div>
+        ) : managerOptions.length <= 4 ? (
+          <div className="role-choice-grid" style={{ marginBottom: 14 }}>
+            {managerOptions.map(mgr => {
+              const active = managerIssuer === mgr.igName;
+              return (
+                <button
+                  key={mgr.id}
+                  type="button"
+                  className={'role-choice-card ' + (active ? 'selected manager' : '')}
+                  onClick={() => setManagerIssuer(mgr.igName)}
+                >
+                  <Shield size={16} />
+                  <div>
+                    <b>{mgr.igName}</b>
+                    <small>Quản Lý · Momo: {mgr.igId}</small>
+                  </div>
+                  {active && (
+                    <span className="role-check">
+                      <Check size={11} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <select
+            className="text-input"
+            style={{ marginBottom: 14 }}
+            value={managerIssuer}
+            onChange={e => setManagerIssuer(e.target.value)}
+          >
+            {managerOptions.map(mgr => (
+              <option key={mgr.id} value={mgr.igName}>
+                Momo: {mgr.igId} — {mgr.igName} (Quản Lý)
+              </option>
+            ))}
+          </select>
         )}
 
         <label className="field-label">Người nhận</label>

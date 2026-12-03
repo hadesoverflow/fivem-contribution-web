@@ -531,8 +531,36 @@ body,
   color: #fff;
 }
 
-.admin-issuer-card svg {
+.admin-issuer-card > svg {
   color: #f4c65d;
+}
+
+.role-check svg {
+  color: #1a1306 !important;
+}
+
+.user-weapon-choice-card.selected.unarmed .role-check svg,
+.role-choice-card.selected.user .role-check svg {
+  color: #ffffff !important;
+}
+
+.issuer-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.empty-manager-note {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(8, 13, 22, 0.28);
+  color: #b5c2d6;
+  font-size: 11.5px;
+  text-align: center;
 }
 
 .issuer-badge {

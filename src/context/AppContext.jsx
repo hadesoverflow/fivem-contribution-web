@@ -10,8 +10,8 @@ import { normalizeUserWeapon } from '../data/weapons';
 import {
   toSheetUser,
   fromSheetUser,
-  buildSysWeaponsRow,
-  extractSheetUsersAndWeapons
+  filterOutLegacySysRows,
+  LEGACY_SYS_WEAPONS_ROW_ID
 } from '../utils/sheetUserMapper';
 import { useToast } from '../hooks/useToast';
 import { useContributionStats } from '../hooks/useContributionStats';
@@ -96,72 +96,28 @@ export function AppProvider({ children }) {
           );
           dispatch(appActions.hydrateRemoteData({ users: initialUsers, reports: [] }));
         } else {
-          const needsMigrationCheck = !localStorage.getItem('fm_migrated_mgr_prefix_v1');
-          const localManagers = needsMigrationCheck
-            ? contributionApi.getUsers().filter(u => u.role === 'Manager')
-            : [];
-          const localManagersById = new Set(localManagers.map(u => Number(u.id)));
-          const localManagersByMomo = new Set(
-            localManagers.map(u => String(u.igId || '').trim().toLowerCase()).filter(Boolean)
-          );
-
-          const { realRawUsers, embeddedWeapons } = extractSheetUsersAndWeapons(
+          const { realRawUsers, hasLegacySysRow } = filterOutLegacySysRows(
             Array.isArray(data.users) ? data.users : []
           );
 
-          const usersToBackfill = [];
-          const mergedUsers = realRawUsers.length
-            ? realRawUsers.map(raw => {
-                const parsed = fromSheetUser(raw);
-                const momoKey = String(parsed.igId || '').trim().toLowerCase();
-                if (
-                  needsMigrationCheck &&
-                  !parsed.hasSheetManagerMarker &&
-                  parsed.role !== 'Admin' &&
-                  (localManagersById.has(Number(parsed.id)) ||
-                    (momoKey && localManagersByMomo.has(momoKey)))
-                ) {
-                  parsed.role = 'Manager';
-                  usersToBackfill.push({ ...parsed });
-                }
-                delete parsed.hasSheetManagerMarker;
-                return parsed;
-              })
-            : undefined;
+          if (hasLegacySysRow) {
+            googleSheetApi
+              .postAction({ action: 'deleteUser', id: LEGACY_SYS_WEAPONS_ROW_ID }, targetUrl)
+              .catch(() => {});
+          }
 
-          const resolvedWeaponStock =
-            embeddedWeapons?.weaponStock || data.weaponStock || undefined;
-          const resolvedWeaponLogs =
-            embeddedWeapons?.weaponLogs ||
-            (Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined);
+          const mergedUsers = realRawUsers.length
+            ? realRawUsers.map(raw => fromSheetUser(raw))
+            : undefined;
 
           dispatch(
             appActions.hydrateRemoteData({
               users: mergedUsers,
               reports: Array.isArray(data.reports) ? data.reports : undefined,
-              weaponStock: resolvedWeaponStock,
-              weaponLogs: resolvedWeaponLogs
+              weaponStock: data.weaponStock || undefined,
+              weaponLogs: Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined
             })
           );
-
-          if (needsMigrationCheck && Array.isArray(data.users)) {
-            if (usersToBackfill.length > 0) {
-              Promise.all(
-                usersToBackfill.map(u => {
-                  const clean = { ...u };
-                  delete clean.hasSheetManagerMarker;
-                  return googleSheetApi.postAction(
-                    { action: 'saveUser', user: toSheetUser(clean) },
-                    targetUrl
-                  );
-                })
-              )
-                .then(() => localStorage.setItem('fm_migrated_mgr_prefix_v1', '1'))
-                .catch(() => {});
-            } else {
-              localStorage.setItem('fm_migrated_mgr_prefix_v1', '1');
-            }
-          }
         }
         setSheetStatus('connected');
         setSheetError('');
@@ -263,8 +219,11 @@ export function AppProvider({ children }) {
       setSheetStatus('connected');
       setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
     } catch (err) {
-      if (silentUnsupported && String(err?.message || '').includes('Unknown action')) {
+      if (String(err?.message || '').includes('Unknown action')) {
         setSheetStatus('connected');
+        if (!silentUnsupported) {
+          notify('Hãy cập nhật mã Code.gs mới trên Apps Script để đồng bộ sheet System Armory');
+        }
         return;
       }
       setSheetStatus('error');
@@ -396,32 +355,18 @@ export function AppProvider({ children }) {
     }
   };
 
-  const syncWeaponsStateToSheet = (nextStock, nextLogs) => {
-    pushToSheet({
-      action: 'saveUser',
-      user: buildSysWeaponsRow(nextStock, nextLogs)
-    });
-  };
-
   const updateWeaponStock = nextStock => {
     if (!stats.isStaff) return;
     const mergedStock = { ...state.weaponStock, ...nextStock };
     dispatch(appActions.setWeaponStock(nextStock));
     notify('Đã cập nhật tồn kho vũ khí');
-    syncWeaponsStateToSheet(mergedStock, state.weaponLogs);
+    pushToSheet({ action: 'saveWeaponStock', weaponStock: mergedStock });
   };
 
   const issueWeapon = logRecord => {
     if (!stats.isStaff) return;
-    const curStock = Number(state.weaponStock?.[logRecord.weaponKey]) || 0;
-    const nextStock = {
-      ...state.weaponStock,
-      [logRecord.weaponKey]: Math.max(0, curStock - (Number(logRecord.qty) || 0))
-    };
-    const nextLogs = [logRecord, ...state.weaponLogs];
-
     dispatch(appActions.addWeaponLog(logRecord));
-    syncWeaponsStateToSheet(nextStock, nextLogs);
+    pushToSheet({ action: 'addWeaponLog', log: logRecord });
 
     const recipient = state.users.find(u => Number(u.id) === Number(logRecord.userId));
     if (recipient && normalizeUserWeapon(recipient.weapon) !== logRecord.weaponKey) {
@@ -442,17 +387,9 @@ export function AppProvider({ children }) {
     const target = state.weaponLogs.find(w => w.id === id);
     if (!target || target.status === status) return;
 
-    let nextStockVal = Number(state.weaponStock?.[target.weaponKey]) || 0;
-    if (target.status === 'Holding' && status === 'Returned') {
-      nextStockVal += Number(target.qty) || 0;
-    } else if (target.status === 'Returned' && status === 'Holding') {
-      nextStockVal = Math.max(0, nextStockVal - (Number(target.qty) || 0));
-    }
-    const nextStock = { ...state.weaponStock, [target.weaponKey]: nextStockVal };
     const nextLogs = state.weaponLogs.map(w => (w.id === id ? { ...w, status } : w));
-
     dispatch(appActions.updateWeaponLogStatus(id, status));
-    syncWeaponsStateToSheet(nextStock, nextLogs);
+    pushToSheet({ action: 'updateWeaponLogStatus', id, status });
 
     const recipient = state.users.find(u => Number(u.id) === Number(target.userId));
     if (recipient) {
@@ -475,10 +412,9 @@ export function AppProvider({ children }) {
   const removeWeaponLog = id => {
     if (!stats.isAdmin) return;
     if (confirm('Bạn chắc chắn muốn xóa bản ghi vũ khí này?')) {
-      const nextLogs = state.weaponLogs.filter(w => w.id !== id);
       dispatch(appActions.deleteWeaponLog(id));
       notify('Đã xóa bản ghi vũ khí');
-      syncWeaponsStateToSheet(state.weaponStock, nextLogs);
+      pushToSheet({ action: 'deleteWeaponLog', id });
     }
   };
 
@@ -515,11 +451,10 @@ export function AppProvider({ children }) {
     try {
       await googleSheetApi.postAction({
         action: 'seedAll',
-        users: [
-          ...state.users.map(toSheetUser),
-          buildSysWeaponsRow(state.weaponStock, state.weaponLogs)
-        ],
-        reports: state.reports
+        users: state.users.map(toSheetUser),
+        reports: state.reports,
+        weaponStock: state.weaponStock,
+        weaponLogs: state.weaponLogs
       });
       setSheetStatus('connected');
       setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
