@@ -37,41 +37,98 @@ export function formatUserWeaponLabel(val) {
   return 'Tay Không';
 }
 
-export function formatUserWeaponDetail(user) {
-  if (!user) return 'Tay Không';
-  const key = normalizeUserWeapon(user.weapon);
-  if (key === 'unarmed') return 'Tay Không';
-  const base = formatUserWeaponLabel(key);
-  if (user.weaponSource === 'issued') {
-    const issuer = String(user.weaponIssuer || '').trim();
-    return issuer ? `${base} · Được cấp (${issuer})` : `${base} · Được cấp`;
-  }
-  if (user.weaponSource === 'self') {
-    return `${base} · Tự cấp`;
-  }
-  return base;
-}
-
-export function parseUserWeaponCell(rawVal, fallbackSource = '', fallbackIssuer = '') {
+export function parseSingleWeaponSegment(rawVal, fallbackSource = '', fallbackIssuer = '') {
   const str = String(rawVal || '').trim();
   const weapon = normalizeUserWeapon(str);
-  if (weapon === 'unarmed') {
-    return { weapon: 'unarmed', weaponSource: '', weaponIssuer: '' };
-  }
+  if (weapon === 'unarmed') return null;
 
-  let weaponSource = fallbackSource || '';
-  let weaponIssuer = fallbackIssuer || '';
+  let source = fallbackSource || 'self';
+  let issuer = fallbackIssuer || '';
 
   const issuedMatch = str.match(/\(\s*được cấp(?:\s*[-:·]\s*([^)]+))?\s*\)/i);
   if (issuedMatch) {
-    weaponSource = 'issued';
-    weaponIssuer = String(issuedMatch[1] || fallbackIssuer || '').trim();
+    source = 'issued';
+    issuer = String(issuedMatch[1] || fallbackIssuer || '').trim();
   } else if (/\(\s*tự cấp\s*\)/i.test(str)) {
-    weaponSource = 'self';
-    weaponIssuer = '';
+    source = 'self';
+    issuer = '';
   }
 
-  return { weapon, weaponSource, weaponIssuer };
+  return {
+    key: weapon,
+    source: source === 'issued' ? 'issued' : 'self',
+    issuer: source === 'issued' ? issuer : ''
+  };
+}
+
+export function normalizeUserWeapons(userOrList) {
+  if (!userOrList) return [];
+
+  if (Array.isArray(userOrList)) {
+    const byKey = new Map();
+    for (const entry of userOrList) {
+      if (!entry) continue;
+      if (typeof entry === 'string') {
+        const parsed = parseSingleWeaponSegment(entry);
+        if (parsed) byKey.set(parsed.key, parsed);
+      } else {
+        const k = normalizeUserWeapon(entry.key || entry.weapon);
+        if (k !== 'unarmed') {
+          const src = entry.source === 'issued' || entry.weaponSource === 'issued' ? 'issued' : 'self';
+          const iss = src === 'issued' ? String(entry.issuer || entry.weaponIssuer || '').trim() : '';
+          byKey.set(k, { key: k, source: src, issuer: iss });
+        }
+      }
+    }
+    return ['wrench', 'machete'].filter(k => byKey.has(k)).map(k => byKey.get(k));
+  }
+
+  if (Array.isArray(userOrList.weapons) && userOrList.weapons.length > 0) {
+    return normalizeUserWeapons(userOrList.weapons);
+  }
+
+  const rawText = String(userOrList.weaponLabel || userOrList.weapon || '').trim();
+  if (!rawText) return [];
+
+  if (rawText.includes('|') || rawText.includes(';')) {
+    const parts = rawText.split(/[|;]/).map(s => s.trim()).filter(Boolean);
+    return normalizeUserWeapons(parts);
+  }
+
+  const single = parseSingleWeaponSegment(
+    rawText,
+    userOrList.weaponSource || '',
+    userOrList.weaponIssuer || ''
+  );
+  return single ? [single] : [];
+}
+
+export function formatWeaponsForSheet(weaponsOrUser) {
+  const list = normalizeUserWeapons(weaponsOrUser);
+  if (list.length === 0) return 'Tay Không';
+  return list
+    .map(item => {
+      const base = formatUserWeaponLabel(item.key);
+      if (item.source === 'issued') {
+        return item.issuer ? `${base} (Được cấp - ${item.issuer})` : `${base} (Được cấp)`;
+      }
+      return `${base} (Tự cấp)`;
+    })
+    .join(' | ');
+}
+
+export function formatUserWeaponDetail(user) {
+  const list = normalizeUserWeapons(user);
+  if (list.length === 0) return 'Tay Không';
+  return list
+    .map(item => {
+      const base = formatUserWeaponLabel(item.key);
+      if (item.source === 'issued') {
+        return item.issuer ? `${base} · Được cấp (${item.issuer})` : `${base} · Được cấp`;
+      }
+      return `${base} · Tự cấp`;
+    })
+    .join(', ');
 }
 
 export const INITIAL_WEAPON_STOCK = {

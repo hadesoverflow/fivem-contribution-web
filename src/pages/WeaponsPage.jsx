@@ -262,10 +262,9 @@ export function WeaponsPage() {
                         </div>
                       </td>
                       <td>
-                        <div className="weapon-cell-badge">
+                        <span className={'user-weapon-pill icon-only ' + weaponObj.key} title={weaponObj.name}>
                           <WeaponIcon type={weaponObj.key} variant="inline" />
-                          <b>{weaponObj.name}</b>
-                        </div>
+                        </span>
                       </td>
                       <td className="col-center"><b className="total-qty">{money(log.qty)}</b></td>
                       <td className="col-center">

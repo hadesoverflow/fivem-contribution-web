@@ -489,12 +489,43 @@ body,
   color: #ffffff;
 }
 
+.user-weapon-pill.icon-only {
+  padding: 5px 12px;
+  min-width: 72px;
+  height: 34px;
+  justify-content: center;
+}
+
+.weapon-img--inline.weapon-img--type-wrench,
+.weapon-img--inline.weapon-img--type-machete {
+  width: 60px;
+  height: 24px;
+}
+
+.weapon-img--inline.weapon-img--type-unarmed {
+  width: 24px;
+  height: 24px;
+}
+
+.weapon-img--picker.weapon-img--type-unarmed {
+  width: 36px;
+  height: 36px;
+}
+
+.user-weapon-choice-card.icon-only {
+  min-height: 62px;
+  padding: 12px 10px;
+}
+
 .user-weapon-choice-icon {
-  height: 30px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #c5d1e4;
+}
+
+.user-weapon-choice-card.icon-only .user-weapon-choice-icon {
+  height: 38px;
 }
 
 .user-weapon-choice-card b,
@@ -565,10 +596,26 @@ body,
 
 .weapon-origin-box {
   padding: 12px 13px;
-  margin-bottom: 14px;
+  margin-bottom: 11px;
   border-radius: 11px;
   border: 1px solid rgba(242, 196, 95, 0.28);
   background: rgba(8, 13, 22, 0.28);
+}
+
+.weapon-origin-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e6eefc;
+}
+
+.user-weapon-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .user-weapon-cell {
@@ -576,6 +623,13 @@ body,
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+}
+
+.user-weapon-cell.row {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
 .weapon-origin-tag {

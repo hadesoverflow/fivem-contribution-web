@@ -99,6 +99,9 @@ function parseWeaponKey(val) {
 }
 
 function formatUserWeaponVN(u) {
+  if (u && u.weaponLabel && String(u.weaponLabel).trim()) {
+    return String(u.weaponLabel).trim();
+  }
   const k = parseWeaponKey(u && u.weapon);
   if (k === 'unarmed') return 'Tay Không';
   const base = k === 'machete' ? 'Machete' : 'Cờ Lê';

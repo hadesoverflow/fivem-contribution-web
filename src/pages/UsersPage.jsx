@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { Crown, Hand, LockKeyhole, Pencil, Plus, Search, Shield, Trash2, UserRound } from 'lucide-react';
+import { Crown, LockKeyhole, Pencil, Plus, Search, Shield, Trash2, UserRound } from 'lucide-react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { WeaponIcon } from '../components/ui/WeaponIcon';
 import { PaginationFooter } from '../components/ui/PaginationFooter';
 import { formatRoleLabel } from '../data/navigation';
-import { formatUserWeaponDetail, formatUserWeaponLabel, normalizeUserWeapon } from '../data/weapons';
+import { formatUserWeaponDetail, normalizeUserWeapons } from '../data/weapons';
 import { usePagination } from '../hooks/usePagination';
 import { useApp } from '../hooks/useApp';
 
@@ -103,7 +103,7 @@ export function UsersPage() {
                 const targetIsOtherManager = u.role === 'Manager' && u.id !== currentUser?.id;
                 const canModifyRow = isAdmin || (!targetIsAdmin && !targetIsOtherManager);
                 const canDeleteRow = isAdmin && u.id !== currentUser?.id;
-                const weaponKey = normalizeUserWeapon(u.weapon);
+                const userWeapons = normalizeUserWeapons(u);
 
                 return (
                   <tr key={u.id}>
@@ -128,29 +128,31 @@ export function UsersPage() {
                       </span>
                     </td>
                     <td>
-                      {weaponKey === 'unarmed' ? (
-                        <span className="user-weapon-pill unarmed">
-                          <Hand size={13} />
-                          <span>Tay Không</span>
+                      {userWeapons.length === 0 ? (
+                        <span className="user-weapon-pill icon-only unarmed" title="Tay Không">
+                          <WeaponIcon type="unarmed" variant="inline" />
                         </span>
                       ) : (
-                        <div className="user-weapon-cell">
-                          <span className={'user-weapon-pill ' + weaponKey}>
-                            <WeaponIcon type={weaponKey} variant="inline" />
-                            <b>{formatUserWeaponLabel(weaponKey)}</b>
-                          </span>
-                          <span
-                            className={
-                              'weapon-origin-tag ' +
-                              (u.weaponSource === 'issued' ? 'issued' : 'self')
-                            }
-                          >
-                            {u.weaponSource === 'issued'
-                              ? u.weaponIssuer
-                                ? `Được cấp · ${u.weaponIssuer}`
-                                : 'Được cấp'
-                              : 'Tự cấp'}
-                          </span>
+                        <div className="user-weapon-multi-list" title={formatUserWeaponDetail(u)}>
+                          {userWeapons.map(item => (
+                            <div key={item.key} className="user-weapon-cell row">
+                              <span className={'user-weapon-pill icon-only ' + item.key}>
+                                <WeaponIcon type={item.key} variant="inline" />
+                              </span>
+                              <span
+                                className={
+                                  'weapon-origin-tag ' +
+                                  (item.source === 'issued' ? 'issued' : 'self')
+                                }
+                              >
+                                {item.source === 'issued'
+                                  ? item.issuer
+                                    ? `Được cấp · ${item.issuer}`
+                                    : 'Được cấp'
+                                  : 'Tự cấp'}
+                              </span>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </td>
