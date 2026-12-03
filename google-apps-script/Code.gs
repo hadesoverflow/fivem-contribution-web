@@ -140,10 +140,15 @@ function readAllUsers(sheet) {
 
     const roleCell = String(r[5] || '').trim();
     const roleLower = roleCell.toLowerCase();
+    const momoCell = String(r[3] || '').trim();
+    const isRootAdmin =
+      Number(r[0]) === 1 ||
+      cleanUsername.toLowerCase() === 'admin' ||
+      momoCell === '1000';
     const resolvedRole =
-      roleCell === 'Admin' || roleLower === 'admin' || prefixRole === 'adm'
+      isRootAdmin || roleCell === 'Admin' || roleLower.indexOf('admin') !== -1 || prefixRole === 'adm'
         ? 'Admin'
-        : roleCell === 'Manager' || roleLower === 'manager' || roleLower === 'quản lý' || prefixRole === 'mgr'
+        : roleCell === 'Manager' || roleLower === 'manager' || roleLower.indexOf('quản lý') !== -1 || prefixRole === 'mgr'
           ? 'Manager'
           : 'User';
 

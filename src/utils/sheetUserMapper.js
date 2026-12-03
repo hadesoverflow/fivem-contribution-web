@@ -11,17 +11,26 @@ function stripMetaPrefix(rawUsername) {
   return m ? m[3].trim() : str;
 }
 
+export function isRootAdminAccount(user) {
+  if (!user) return false;
+  const cleanUser = stripMetaPrefix(user.username).toLowerCase();
+  const cleanMomo = String(user.igId || '').trim();
+  return Number(user.id) === 1 || cleanUser === 'admin' || cleanMomo === '1000';
+}
+
 export function toSheetUser(user) {
   if (!user) return user;
   const cleanMomo = String(user.igId || '').trim();
   const stripped = stripMetaPrefix(user.username);
+  const resolvedRole = isRootAdminAccount(user) ? 'Admin' : user.role || 'User';
   const baseUsername =
-    user.role === 'Admin' && stripped.toLowerCase() === 'admin'
+    resolvedRole === 'Admin' && (stripped.toLowerCase() === 'admin' || cleanMomo === '1000')
       ? 'admin'
       : cleanMomo || stripped;
 
   return {
     ...user,
+    role: resolvedRole,
     weapon: normalizeUserWeapon(user.weapon),
     igId: cleanMomo,
     username: baseUsername
@@ -41,13 +50,18 @@ export function fromSheetUser(rawUser) {
   const normalizedRole = rawRole.toLowerCase();
 
   let role = 'User';
-  if (rawRole === 'Admin' || normalizedRole === 'admin' || prefixRole === 'adm') {
+  if (
+    isRootAdminAccount({ ...rawUser, username: cleanUsername }) ||
+    rawRole === 'Admin' ||
+    normalizedRole.includes('admin') ||
+    prefixRole === 'adm'
+  ) {
     role = 'Admin';
   } else if (
     rawRole === 'Manager' ||
     normalizedRole === 'manager' ||
-    normalizedRole === 'quản lý' ||
-    normalizedRole === 'quan ly' ||
+    normalizedRole.includes('quản lý') ||
+    normalizedRole.includes('quan ly') ||
     prefixRole === 'mgr'
   ) {
     role = 'Manager';

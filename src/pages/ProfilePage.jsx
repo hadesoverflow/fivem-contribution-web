@@ -1,5 +1,6 @@
 import React from 'react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
+import { formatRoleLabel } from '../data/navigation';
 import { formatUserWeaponLabel } from '../data/weapons';
 import { useApp } from '../hooks/useApp';
 
@@ -12,7 +13,9 @@ export function ProfilePage() {
         <PlayerAvatar name={currentUser.igName} seed={currentUser.igId} size={58} />
         <div>
           <h2>{currentUser.igName}</h2>
-          <span className="role-pill user">MEMBER (USER)</span>
+          <span className={'role-pill ' + currentUser.role.toLowerCase()}>
+            {formatRoleLabel(currentUser.role).toUpperCase()}
+          </span>
         </div>
       </div>
 

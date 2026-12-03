@@ -10,6 +10,7 @@ import { normalizeUserWeapon } from '../data/weapons';
 import {
   toSheetUser,
   fromSheetUser,
+  isRootAdminAccount,
   filterOutLegacySysRows,
   LEGACY_SYS_WEAPONS_ROW_ID
 } from '../utils/sheetUserMapper';
@@ -107,7 +108,15 @@ export function AppProvider({ children }) {
           }
 
           const mergedUsers = realRawUsers.length
-            ? realRawUsers.map(raw => fromSheetUser(raw))
+            ? realRawUsers.map(raw => {
+                const parsed = fromSheetUser(raw);
+                if (isRootAdminAccount(parsed) && String(raw.role || '').trim() !== 'Admin') {
+                  googleSheetApi
+                    .postAction({ action: 'saveUser', user: toSheetUser(parsed) }, targetUrl)
+                    .catch(() => {});
+                }
+                return parsed;
+              })
             : undefined;
 
           dispatch(
@@ -277,13 +286,14 @@ export function AppProvider({ children }) {
         notify('Quản Lý không thể chỉnh sửa tài khoản Admin.');
         return;
       }
-      const nextRole = stats.isAdmin
-        ? editing.role === 'Admin'
+      const nextRole =
+        isRootAdminAccount(editing) || cleanMomo === '1000' || editing.role === 'Admin'
           ? 'Admin'
-          : data.role === 'Manager'
-            ? 'Manager'
-            : 'User'
-        : editing.role;
+          : stats.isAdmin
+            ? data.role === 'Manager'
+              ? 'Manager'
+              : 'User'
+            : editing.role;
 
       const nextWeapon = normalizeUserWeapon(data.weapon ?? editing.weapon);
       const updatedUser = {
