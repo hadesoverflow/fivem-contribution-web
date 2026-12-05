@@ -1,4 +1,4 @@
-import { computeItemsPointsRaw, roundPoints } from './items';
+import { computeItemsPoints } from './items';
 import { extractDateInfo } from '../utils/dateUtils';
 
 export const EVENT_START_ISO = '2026-12-05';
@@ -48,9 +48,8 @@ export function computeParticipantEventStats(entry, reports = [], startIso = EVE
   }
 
   const beforePts = Number(entry?.beforePoints) || 0;
-  const addedRaw = computeItemsPointsRaw(itemBreakdown);
-  const addedPoints = roundPoints(addedRaw);
-  const participatingPoints = roundPoints(beforePts + addedRaw);
+  const addedPoints = computeItemsPoints(itemBreakdown);
+  const participatingPoints = beforePts + addedPoints;
 
   return {
     beforePoints: beforePts,

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
-import { ITEMS, computeItemsPoints } from '../../data/items';
+import { ITEMS, computeItemsPoints, computeRemainderHints } from '../../data/items';
 import { formatPoints, money } from '../../utils/formatters';
 import { getIconUrl } from '../../assets/assetPaths';
 
-export function ReportModal({ initial, onClose, onSave, onWarn }) {
+export function ReportModal({ initial, existingReports = [], currentUser = null, onClose, onSave, onWarn }) {
   const initialActiveKeys = useMemo(() => {
     const keys = Object.entries(initial?.items || {})
       .filter(([, v]) => Number(v) > 0)
@@ -102,13 +102,36 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
     }));
   }, [mode, singleKey, singleAmount, selected, values]);
 
-  const previewPoints = useMemo(() => {
-    const map = {};
+  const { previewPoints, remainderHints } = useMemo(() => {
+    const newItems = {};
     for (const entry of activeSummary) {
-      if (entry.key !== 'cash') map[entry.key] = entry.qty;
+      if (entry.key !== 'cash') newItems[entry.key] = entry.qty;
     }
-    return computeItemsPoints(map);
-  }, [activeSummary]);
+
+    const ownerMomo = String(initial?.igId || currentUser?.igId || '').trim().toLowerCase();
+    const ownerId = initial?.userId || currentUser?.id;
+
+    const priorItems = {};
+    for (const r of existingReports) {
+      if (initial && r.id === initial.id) continue;
+      const rMomo = String(r.igId || '').trim().toLowerCase();
+      if ((ownerMomo && rMomo === ownerMomo) || (ownerId && Number(r.userId) === Number(ownerId))) {
+        for (const [k, v] of Object.entries(r.items || {})) {
+          const q = Number(v) || 0;
+          if (q > 0) priorItems[k] = (priorItems[k] || 0) + q;
+        }
+      }
+    }
+
+    const combined = { ...priorItems };
+    for (const [k, v] of Object.entries(newItems)) {
+      combined[k] = (combined[k] || 0) + v;
+    }
+
+    const gained = Math.max(0, computeItemsPoints(combined) - computeItemsPoints(priorItems));
+    const hints = computeRemainderHints(combined).filter(h => (newItems[h.key] || 0) > 0);
+    return { previewPoints: gained, remainderHints: hints };
+  }, [activeSummary, existingReports, initial, currentUser]);
 
   const handleSubmit = e => {
     e.preventDefault();
@@ -325,6 +348,15 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
               ))
             )}
           </div>
+          {remainderHints.length > 0 && (
+            <div className="remainder-hint-line">
+              {remainderHints.map(h => (
+                <span key={h.key}>
+                  Đang giữ lại <b>{h.remainder}/{h.bundleSize}</b> {h.name} (cần thêm <b>{h.needed}</b> để lên +1đ)
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="modal-actions">

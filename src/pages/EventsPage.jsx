@@ -327,8 +327,16 @@ export function EventsPage() {
                           <span className="muted-dash">Chưa cống hiến từ 05/12</span>
                         ) : (
                           <div className="event-contrib-cell">
-                            <span className="event-gain-pill positive">
-                              +{formatPoints(row.addedPoints)} đ
+                            <span
+                              className={
+                                'event-gain-pill ' +
+                                (row.addedPoints > 0 ? 'positive' : 'neutral')
+                              }
+                              title="Hoa Mỹ Nhân / Trái Đu Đủ: 3 cái = 1đ (lẻ giữ lại cộng dồn); Thiên Thạch: 5 cái = 1đ"
+                            >
+                              {row.addedPoints > 0
+                                ? `+${formatPoints(row.addedPoints)} đ`
+                                : '0 đ (Tích lũy)'}
                             </span>
                             <div className="contrib-chips compact-chips">
                               {contributedItems.slice(0, 4).map(it => (

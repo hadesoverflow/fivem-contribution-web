@@ -8,7 +8,7 @@ import {
   Search,
   Trash2
 } from 'lucide-react';
-import { RESOURCE_ITEMS, computeItemsPoints } from '../../data/items';
+import { RESOURCE_ITEMS, computeReportMarginalPointsMap } from '../../data/items';
 import { formatPoints, money, sumItems } from '../../utils/formatters';
 import { extractDateInfo, filterReportsByPeriod, formatIsoToVN } from '../../utils/dateUtils';
 import { exportContributionsCsv } from '../../services/exportService';
@@ -95,6 +95,11 @@ export function ContributionListPanel({
     dateTo,
     reports.length
   ]);
+
+  const marginalPointsById = useMemo(
+    () => computeReportMarginalPointsMap(reports),
+    [reports]
+  );
 
   const dateDisplay =
     dateFrom && dateTo
@@ -238,9 +243,17 @@ export function ContributionListPanel({
                     </td>
                     <td className="col-center"><b className="total-qty">{money(sumItems(r.items))}</b></td>
                     <td className="col-center">
-                      <span className="event-gain-pill positive">
-                        +{formatPoints(computeItemsPoints(r.items))} đ
-                      </span>
+                      {(() => {
+                        const gained = marginalPointsById.get(r.id) ?? 0;
+                        return (
+                          <span
+                            className={'event-gain-pill ' + (gained > 0 ? 'positive' : 'neutral')}
+                            title="Điểm tích lũy theo tổng vật phẩm của thành viên"
+                          >
+                            {gained > 0 ? `+${formatPoints(gained)} đ` : '0 đ (Tích lũy)'}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="gold-text">$ {money(r.cash)}</td>
                     <td className="time-cell">{r.date}</td>

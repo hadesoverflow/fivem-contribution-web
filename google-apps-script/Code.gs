@@ -24,16 +24,16 @@ const EVENT_HEADERS = [
 
 const EVENT_START_ISO = '2026-12-05';
 
-const ITEM_POINT_RATES = {
-  flower: 1 / 3,
-  leafFlower: 1,
-  papaya: 1 / 3,
-  papayaLeaf: 1,
-  crystal: 1 / 5,
-  bomb: 0,
-  fishing: 5,
-  stone: 10,
-  bandage: 1
+const ITEM_BUNDLES = {
+  flower: { size: 3, pts: 1 },
+  leafFlower: { size: 1, pts: 1 },
+  papaya: { size: 3, pts: 1 },
+  papayaLeaf: { size: 1, pts: 1 },
+  crystal: { size: 5, pts: 1 },
+  bomb: { size: 1, pts: 0 },
+  fishing: { size: 1, pts: 5 },
+  stone: { size: 1, pts: 10 },
+  bandage: { size: 1, pts: 1 }
 };
 
 const INITIAL_EVENT_SEED = [
@@ -397,7 +397,7 @@ function extractReportIso(dateStr) {
 
 function computeParticipantFromReports(igId, beforePoints, reports) {
   const targetMomo = String(igId || '').trim().toLowerCase();
-  let addedRaw = 0;
+  const itemTotals = {};
   for (let i = 0; i < reports.length; i++) {
     const r = reports[i];
     const iso = extractReportIso(r.date);
@@ -407,13 +407,19 @@ function computeParticipantFromReports(igId, beforePoints, reports) {
     for (let k = 0; k < ITEM_KEYS.length; k++) {
       const key = ITEM_KEYS[k];
       const qty = Number(items[key]) || 0;
-      const rate = ITEM_POINT_RATES[key] || 0;
-      if (qty > 0 && rate > 0) addedRaw += qty * rate;
+      if (qty > 0) itemTotals[key] = (itemTotals[key] || 0) + qty;
     }
   }
-  const round2 = function (v) { return Math.round((Number(v) || 0) * 100) / 100; };
-  const addedPoints = round2(addedRaw);
-  const currentPoints = round2((Number(beforePoints) || 0) + addedRaw);
+  let addedPoints = 0;
+  for (let k = 0; k < ITEM_KEYS.length; k++) {
+    const key = ITEM_KEYS[k];
+    const qty = Math.max(0, Math.floor(Number(itemTotals[key]) || 0));
+    const bundle = ITEM_BUNDLES[key];
+    if (bundle && bundle.pts > 0 && qty > 0) {
+      addedPoints += Math.floor(qty / bundle.size) * bundle.pts;
+    }
+  }
+  const currentPoints = (Number(beforePoints) || 0) + addedPoints;
   return { addedPoints: addedPoints, currentPoints: currentPoints };
 }
 

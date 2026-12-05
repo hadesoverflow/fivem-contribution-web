@@ -11,6 +11,7 @@ import { useApp } from '../../hooks/useApp';
 export function MainLayout({ children }) {
   const {
     users,
+    reports,
     currentUser,
     isAdmin,
     sheetStatus,
@@ -43,6 +44,8 @@ export function MainLayout({ children }) {
       {showModal === 'report' && (
         <ReportModal
           initial={editing}
+          existingReports={reports}
+          currentUser={currentUser}
           onClose={closeModal}
           onSave={saveReport}
           onWarn={notify}

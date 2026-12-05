@@ -1427,6 +1427,21 @@ body,
   gap: 2px;
 }
 
+.remainder-hint-line {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  color: #cbd5e8;
+}
+
+.remainder-hint-line b {
+  color: #ffd772;
+}
+
 @media (max-width: 960px) {
   .profile-weapon-grid,
   .profile-forms-grid,
