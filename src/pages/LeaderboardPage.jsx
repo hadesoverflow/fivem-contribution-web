@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, Search, X } from 'lucide-react';
 import { RESOURCE_ITEMS } from '../data/items';
 import { computeLeaderboard } from '../services/contributionService';
-import { money } from '../utils/formatters';
+import { formatPoints, money } from '../utils/formatters';
 import { getIconUrl } from '../assets/assetPaths';
 import { usePagination } from '../hooks/usePagination';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
@@ -58,7 +58,7 @@ export function LeaderboardPage() {
             </div>
           </div>
           <div className="my-rank-metrics">
-            <div><small>Điểm Cống Hiến</small><strong>{money(myEntry.score)} đ</strong></div>
+            <div><small>Điểm Cống Hiến</small><strong>{formatPoints(myEntry.score)} đ</strong></div>
             <div><small>Tổng Tài Nguyên</small><strong>{money(myEntry.totalItems)}</strong></div>
             <div><small>Tổng Tiền IG</small><strong className="gold-text">$ {money(myEntry.totalCash)}</strong></div>
             <div><small>Tỷ Lệ Đóng Góp</small><strong className="green-text">{myEntry.share}%</strong></div>
@@ -78,7 +78,7 @@ export function LeaderboardPage() {
               >
                 <div className="top5-head">
                   <span className="top5-medal">{rankIcon(m.rank)} TOP {m.rank}</span>
-                  <span className="top5-pts">{money(m.score)} đ</span>
+                  <span className="top5-pts">{formatPoints(m.score)} đ</span>
                 </div>
 
                 <div className="top5-user">
@@ -238,7 +238,7 @@ export function LeaderboardPage() {
                       <td className="col-center">{m.reportCount}</td>
                       <td className="col-center"><b className="total-qty">{money(m.totalItems)}</b></td>
                       <td className="gold-text">$ {money(m.totalCash)}</td>
-                      <td className="col-center"><b className="score-text">{money(m.score)}</b></td>
+                      <td className="col-center"><b className="score-text">{formatPoints(m.score)}</b></td>
                       <td style={{ minWidth: 128 }}>
                         <div className="share-bar-wrap">
                           <div className="share-bar-track">

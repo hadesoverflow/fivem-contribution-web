@@ -68,20 +68,19 @@ export function Topbar() {
 
         <button className="icon-btn"><Bell size={18} /><i /></button>
 
-        <button
-          type="button"
+        <div
           className="profile-chip"
           onClick={() => setPage('profile')}
-          title="Xem & chỉnh sửa Thông Tin Cá Nhân"
+          title="Xem Thông Tin Cá Nhân"
           style={{ cursor: 'pointer' }}
         >
           <div className="avatar">{currentUser.igName.slice(0, 1)}</div>
-          <div style={{ textAlign: 'left' }}>
+          <div>
             <b>{currentUser.igName}</b>
             <small>{formatRoleLabel(currentUser.role)}</small>
           </div>
           <ChevronDown size={15} />
-        </button>
+        </div>
       </div>
     </header>
   );

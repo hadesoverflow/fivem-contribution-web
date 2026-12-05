@@ -1,4 +1,4 @@
-import { RESOURCE_ITEMS } from '../data/items';
+import { RESOURCE_ITEMS, computeItemsPoints } from '../data/items';
 import { CHART_BASE_DAYS } from '../data/initialReports';
 import { googleSheetApi } from '../api/googleSheetApi';
 import { sumItems, niceAxisMax } from '../utils/formatters';
@@ -311,7 +311,7 @@ export function computeLeaderboard(users, reports, metric = 'score', period = 'a
     .filter(m => m.reportCount > 0 || m.totalItems > 0 || m.totalCash > 0)
     .map(m => ({
       ...m,
-      score: Math.round(m.totalItems + m.totalCash / 10000),
+      score: computeItemsPoints(m.itemBreakdown),
       topItems: RESOURCE_ITEMS
         .filter(i => m.itemBreakdown[i.key] > 0)
         .sort((a, b) => (m.itemBreakdown[b.key] || 0) - (m.itemBreakdown[a.key] || 0))

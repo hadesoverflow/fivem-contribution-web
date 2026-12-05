@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
-import { ITEMS } from '../../data/items';
-import { money } from '../../utils/formatters';
+import { ITEMS, computeItemsPoints } from '../../data/items';
+import { formatPoints, money } from '../../utils/formatters';
 import { getIconUrl } from '../../assets/assetPaths';
 
 export function ReportModal({ initial, onClose, onSave, onWarn }) {
@@ -102,6 +102,14 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
     }));
   }, [mode, singleKey, singleAmount, selected, values]);
 
+  const previewPoints = useMemo(() => {
+    const map = {};
+    for (const entry of activeSummary) {
+      if (entry.key !== 'cash') map[entry.key] = entry.qty;
+    }
+    return computeItemsPoints(map);
+  }, [activeSummary]);
+
   const handleSubmit = e => {
     e.preventDefault();
     if (activeSummary.length === 0) {
@@ -182,6 +190,7 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
                     {isPicked && <span className="pick-check"><Check size={11} /></span>}
                     <img src={getIconUrl(it.asset)} alt="" />
                     <b>{it.name}</b>
+                    {it.rateLabel && <small className="rate-hint">{it.rateLabel}</small>}
                   </button>
                 );
               })}
@@ -262,7 +271,10 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
                         {isChecked && <Check size={11} />}
                       </span>
                       <img src={getIconUrl(it.asset)} alt="" />
-                      <b>{it.name}</b>
+                      <div className="multi-item-name-col">
+                        <b>{it.name}</b>
+                        {it.rateLabel && <small className="rate-hint">{it.rateLabel}</small>}
+                      </div>
                     </button>
 
                     <div className="stepper-control">
@@ -298,7 +310,9 @@ export function ReportModal({ initial, onClose, onSave, onWarn }) {
         />
 
         <div className="report-summary-bar">
-          <div className="summary-label">Tóm tắt ({activeSummary.length} loại):</div>
+          <div className="summary-label">
+            Tóm tắt ({activeSummary.length} loại · <b className="gold-text">+{formatPoints(previewPoints)} điểm</b>):
+          </div>
           <div className="summary-chips">
             {activeSummary.length === 0 ? (
               <span className="summary-empty">Chưa có mục nào lớn hơn 0</span>

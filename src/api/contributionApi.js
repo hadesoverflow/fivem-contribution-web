@@ -1,6 +1,7 @@
 import { storageClient } from './client';
 import { initialUsers } from '../data/initialUsers';
 import { initialReports } from '../data/initialReports';
+import { initialEventParticipants } from '../data/initialEvents';
 import { INITIAL_WEAPON_STOCK, INITIAL_WEAPON_LOGS } from '../data/weapons';
 import { fromSheetUser } from '../utils/sheetUserMapper';
 
@@ -9,6 +10,7 @@ export const STORAGE_KEYS = {
   REPORTS: 'fm_reports_live_v1',
   WEAPON_STOCK: 'fm_weapon_stock_v1',
   WEAPON_LOGS: 'fm_weapon_logs_v1',
+  EVENTS: 'fm_event_participants_v1',
   SESSION: 'fm_session'
 };
 
@@ -38,6 +40,13 @@ export const contributionApi = {
   },
   saveWeaponLogs(logs) {
     storageClient.set(STORAGE_KEYS.WEAPON_LOGS, logs);
+  },
+  getEvents() {
+    const saved = storageClient.get(STORAGE_KEYS.EVENTS, null);
+    return Array.isArray(saved) && saved.length > 0 ? saved : initialEventParticipants;
+  },
+  saveEvents(events) {
+    storageClient.set(STORAGE_KEYS.EVENTS, events);
   },
   getSession() {
     return storageClient.get(STORAGE_KEYS.SESSION, null);

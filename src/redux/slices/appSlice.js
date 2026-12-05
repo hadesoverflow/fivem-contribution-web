@@ -17,7 +17,10 @@ export const ACTION_TYPES = {
   SET_WEAPON_STOCK: 'weapons/setStock',
   ADD_WEAPON_LOG: 'weapons/addLog',
   UPDATE_WEAPON_LOG_STATUS: 'weapons/updateStatus',
-  DELETE_WEAPON_LOG: 'weapons/deleteLog'
+  DELETE_WEAPON_LOG: 'weapons/deleteLog',
+  ADD_EVENT: 'events/add',
+  UPDATE_EVENT: 'events/update',
+  DELETE_EVENT: 'events/delete'
 };
 
 export const appActions = {
@@ -25,9 +28,9 @@ export const appActions = {
   logout: () => ({ type: ACTION_TYPES.LOGOUT }),
   setPage: page => ({ type: ACTION_TYPES.SET_PAGE, payload: page }),
   setSearch: query => ({ type: ACTION_TYPES.SET_SEARCH, payload: query }),
-  hydrateRemoteData: ({ users, reports, weaponStock, weaponLogs }) => ({
+  hydrateRemoteData: ({ users, reports, weaponStock, weaponLogs, events }) => ({
     type: ACTION_TYPES.HYDRATE_REMOTE_DATA,
-    payload: { users, reports, weaponStock, weaponLogs }
+    payload: { users, reports, weaponStock, weaponLogs, events }
   }),
   addReport: report => ({ type: ACTION_TYPES.ADD_REPORT, payload: report }),
   bulkAddReports: reports => ({ type: ACTION_TYPES.BULK_ADD_REPORTS, payload: reports }),
@@ -43,17 +46,22 @@ export const appActions = {
     type: ACTION_TYPES.UPDATE_WEAPON_LOG_STATUS,
     payload: { id, status }
   }),
-  deleteWeaponLog: id => ({ type: ACTION_TYPES.DELETE_WEAPON_LOG, payload: id })
+  deleteWeaponLog: id => ({ type: ACTION_TYPES.DELETE_WEAPON_LOG, payload: id }),
+  addEvent: ev => ({ type: ACTION_TYPES.ADD_EVENT, payload: ev }),
+  updateEvent: (id, updates) => ({ type: ACTION_TYPES.UPDATE_EVENT, payload: { id, updates } }),
+  deleteEvent: id => ({ type: ACTION_TYPES.DELETE_EVENT, payload: id })
 };
 
 export function getInitialAppState() {
+  const initialPage = contributionApi.getSession()?.role === 'User' ? 'dashboard' : 'dashboard';
   return {
     users: contributionApi.getUsers(),
     reports: contributionApi.getReports(),
     weaponStock: contributionApi.getWeaponStock(),
     weaponLogs: contributionApi.getWeaponLogs(),
+    events: contributionApi.getEvents(),
     session: contributionApi.getSession(),
-    page: 'dashboard',
+    page: initialPage,
     search: ''
   };
 }
@@ -74,7 +82,8 @@ export function appReducer(state, action) {
         users: action.payload.users ?? state.users,
         reports: action.payload.reports ?? state.reports,
         weaponStock: action.payload.weaponStock ?? state.weaponStock,
-        weaponLogs: action.payload.weaponLogs ?? state.weaponLogs
+        weaponLogs: action.payload.weaponLogs ?? state.weaponLogs,
+        events: action.payload.events ?? state.events
       };
     case ACTION_TYPES.ADD_REPORT:
       return { ...state, reports: [action.payload, ...state.reports] };
@@ -167,6 +176,23 @@ export function appReducer(state, action) {
       return {
         ...state,
         weaponLogs: state.weaponLogs.filter(w => w.id !== action.payload)
+      };
+    case ACTION_TYPES.ADD_EVENT:
+      return {
+        ...state,
+        events: [...state.events, action.payload]
+      };
+    case ACTION_TYPES.UPDATE_EVENT:
+      return {
+        ...state,
+        events: state.events.map(ev =>
+          ev.id === action.payload.id ? { ...ev, ...action.payload.updates } : ev
+        )
+      };
+    case ACTION_TYPES.DELETE_EVENT:
+      return {
+        ...state,
+        events: state.events.filter(ev => ev.id !== action.payload)
       };
     default:
       return state;

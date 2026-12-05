@@ -6,6 +6,11 @@ import { authenticateUser } from '../services/authService';
 import { createReportRecord } from '../services/contributionService';
 import { parseContributionsFromCsvText } from '../services/excelImportService';
 import { initialUsers } from '../data/initialUsers';
+import {
+  EVENT_START_ISO,
+  computeParticipantEventStats,
+  initialEventParticipants
+} from '../data/initialEvents';
 import { formatWeaponsForSheet, normalizeUserWeapons, pickPrimaryWeapon } from '../data/weapons';
 import { formatNowVN } from '../utils/dateUtils';
 import {
@@ -63,6 +68,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     contributionApi.saveWeaponLogs(state.weaponLogs);
   }, [state.weaponLogs]);
+
+  useEffect(() => {
+    contributionApi.saveEvents(state.events);
+  }, [state.events]);
 
   useEffect(() => {
     contributionApi.saveSession(state.session);
@@ -156,12 +165,35 @@ export function AppProvider({ children }) {
             })
             : undefined;
 
+          let resolvedEvents;
+          if (Array.isArray(data.events)) {
+            if (data.events.length > 0) {
+              resolvedEvents = data.events;
+            } else if (!localStorage.getItem('fm_seeded_event_data_v1')) {
+              localStorage.setItem('fm_seeded_event_data_v1', '1');
+              const remoteReps = Array.isArray(data.reports) ? data.reports : [];
+              resolvedEvents = initialEventParticipants.map(p => {
+                const st = computeParticipantEventStats(p, remoteReps, EVENT_START_ISO);
+                return { ...p, addedPoints: st.addedPoints, currentPoints: st.participatingPoints };
+              });
+              googleSheetApi
+                .postAction(
+                  { action: 'seedEvents', events: resolvedEvents },
+                  targetUrl
+                )
+                .catch(() => { });
+            } else {
+              resolvedEvents = [];
+            }
+          }
+
           dispatch(
             appActions.hydrateRemoteData({
               users: mergedUsers,
               reports: Array.isArray(data.reports) ? data.reports : undefined,
               weaponStock: data.weaponStock || undefined,
-              weaponLogs: Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined
+              weaponLogs: Array.isArray(data.weaponLogs) ? data.weaponLogs : undefined,
+              events: resolvedEvents
             })
           );
         }
@@ -277,15 +309,43 @@ export function AppProvider({ children }) {
     }
   };
 
+  const syncMatchingEventParticipant = (targetIgId, nextReportsList) => {
+    const key = String(targetIgId || '').trim().toLowerCase();
+    if (!key) return;
+    const matched = state.events.find(
+      ev => String(ev.igId || '').trim().toLowerCase() === key
+    );
+    if (!matched) return;
+    const st = computeParticipantEventStats(matched, nextReportsList, EVENT_START_ISO);
+    const updatedAt = formatNowVN();
+    const updated = {
+      ...matched,
+      addedPoints: st.addedPoints,
+      currentPoints: st.participatingPoints,
+      updatedAt
+    };
+    dispatch(
+      appActions.updateEvent(matched.id, {
+        addedPoints: st.addedPoints,
+        currentPoints: st.participatingPoints,
+        updatedAt
+      })
+    );
+    pushToSheet({ action: 'saveEventParticipant', participant: updated }, true);
+  };
+
   const saveReport = data => {
     if (!currentUser) return;
     if (editing && !editing.type) {
       const updated = { ...editing, ...data };
+      const nextReports = state.reports.map(r => (r.id === editing.id ? updated : r));
       dispatch(appActions.updateReport(editing.id, data));
       notify('Đã cập nhật báo cáo');
       pushToSheet({ action: 'updateReport', report: updated });
+      syncMatchingEventParticipant(updated.igId, nextReports);
     } else {
       const record = createReportRecord(data, currentUser);
+      const nextReports = [record, ...state.reports];
       dispatch(appActions.addReport(record));
       notify(
         googleSheetApi.isConfigured()
@@ -293,15 +353,19 @@ export function AppProvider({ children }) {
           : 'Đã thêm báo cáo cống hiến'
       );
       pushToSheet({ action: 'addReport', report: record });
+      syncMatchingEventParticipant(record.igId, nextReports);
     }
     closeModal();
   };
 
   const deleteReport = id => {
     if (confirm('Bạn chắc chắn muốn xóa báo cáo này?')) {
+      const target = state.reports.find(r => r.id === id);
+      const nextReports = state.reports.filter(r => r.id !== id);
       dispatch(appActions.deleteReport(id));
       notify('Đã xóa báo cáo');
       pushToSheet({ action: 'deleteReport', id });
+      if (target?.igId) syncMatchingEventParticipant(target.igId, nextReports);
     }
   };
 
@@ -572,15 +636,15 @@ export function AppProvider({ children }) {
         }
       };
 
-      const updateSelfIgName = newIgName => {
+      const updateOwnIgName = newName => {
         if (!currentUser) return false;
-        const cleanName = String(newIgName || '').trim();
+        const cleanName = String(newName || '').trim();
         if (!cleanName) {
           notify('Tên IG không được để trống.');
           return false;
         }
         if (cleanName === currentUser.igName) {
-          notify('Tên IG không có thay đổi mới.');
+          notify('Tên IG không có thay đổi.');
           return false;
         }
         const updatedUser = { ...currentUser, igName: cleanName };
@@ -590,65 +654,59 @@ export function AppProvider({ children }) {
         return true;
       };
 
-      const updateSelfPassword = (currentPassword, newPassword) => {
+      const updateOwnPassword = (currentPassword, nextPassword) => {
         if (!currentUser) return false;
         if (String(currentPassword || '') !== String(currentUser.password || '')) {
           notify('Mật khẩu hiện tại không chính xác.');
           return false;
         }
-        const cleanNew = String(newPassword || '').trim();
-        if (cleanNew.length < 3) {
-          notify('Mật khẩu mới cần tối thiểu 3 ký tự.');
+        const cleanNext = String(nextPassword || '').trim();
+        if (cleanNext.length < 4) {
+          notify('Mật khẩu mới cần ít nhất 4 ký tự.');
           return false;
         }
-        const updatedUser = { ...currentUser, password: cleanNew };
-        dispatch(appActions.updateUser(currentUser.id, { password: cleanNew }));
+        const updatedUser = { ...currentUser, password: cleanNext };
+        dispatch(appActions.updateUser(currentUser.id, { password: cleanNext }));
         pushToSheet({ action: 'saveUser', user: toSheetUser(updatedUser) });
         notify('Đã đổi mật khẩu thành công!');
         return true;
       };
 
-      const toggleSelfWeapon = weaponKey => {
-        if (!currentUser) return false;
-        const curList = normalizeUserWeapons(currentUser);
-        const existing = curList.find(w => w.key === weaponKey);
+      const toggleOwnWeapon = weaponKey => {
+        if (!currentUser) return;
+        const curWeapons = normalizeUserWeapons(currentUser);
+        const existing = curWeapons.find(w => w.key === weaponKey);
 
         if (existing && existing.source === 'issued') {
-          notify('Vũ khí được Gang cấp phát đã bị khóa, không thể tự xóa!');
-          return false;
+          notify('Vũ khí đã được Gang cấp phát nên không thể xóa.');
+          return;
         }
 
         let nextList;
         if (existing) {
-          const remaining = curList.filter(w => w.key !== weaponKey);
-          if (remaining.length === 0) {
-            if (weaponKey === 'unarmed') {
-              notify('Cần giữ ít nhất 1 mục trang bị (Tay Không).');
-              return false;
-            }
+          nextList = curWeapons.filter(w => w.key !== weaponKey);
+          if (nextList.length === 0) {
             nextList = [{ key: 'unarmed', source: '', issuer: '' }];
-          } else {
-            nextList = remaining;
           }
         } else {
           const added =
             weaponKey === 'unarmed'
               ? { key: 'unarmed', source: '', issuer: '' }
               : { key: weaponKey, source: 'self', issuer: '' };
-          nextList = [...curList, added];
+          const byKey = new Map(curWeapons.map(w => [w.key, w]));
+          byKey.set(weaponKey, added);
+          nextList = ['wrench', 'machete', 'unarmed']
+            .filter(k => byKey.has(k))
+            .map(k => byKey.get(k));
         }
 
-        const byKey = new Map(nextList.map(w => [w.key, w]));
-        const ordered = ['wrench', 'machete', 'unarmed']
-          .filter(k => byKey.has(k))
-          .map(k => byKey.get(k));
-        const primary = pickPrimaryWeapon(ordered);
+        const primary = pickPrimaryWeapon(nextList);
         const weaponPatch = {
-          weapons: ordered,
+          weapons: nextList,
           weapon: primary ? primary.key : 'unarmed',
           weaponSource: primary && primary.key !== 'unarmed' ? primary.source : '',
           weaponIssuer: primary && primary.key !== 'unarmed' ? primary.issuer : '',
-          weaponLabel: formatWeaponsForSheet(ordered)
+          weaponLabel: formatWeaponsForSheet(nextList)
         };
 
         dispatch(appActions.updateUser(currentUser.id, weaponPatch));
@@ -656,8 +714,107 @@ export function AppProvider({ children }) {
           action: 'saveUser',
           user: toSheetUser({ ...currentUser, ...weaponPatch })
         });
-        notify(existing ? 'Đã xóa vũ khí khỏi hồ sơ cá nhân' : 'Đã cập nhật thêm vũ khí cá nhân');
+        notify(existing ? 'Đã gỡ vũ khí khỏi hồ sơ cá nhân' : 'Đã cập nhật thêm vũ khí cá nhân');
+      };
+
+      const saveEventParticipant = (payload, editingId = null) => {
+        if (!stats.isAdmin) {
+          notify('Chỉ Admin mới có quyền thêm hoặc sửa người tham gia sự kiện.');
+          return false;
+        }
+        const cleanMomo = String(payload.igId || '').trim();
+        const cleanName = String(payload.igName || '').trim();
+        if (!cleanMomo || !cleanName) {
+          notify('Vui lòng nhập đầy đủ Mã Momo và Tên nhân vật.');
+          return false;
+        }
+        const duplicate = state.events.some(
+          ev =>
+            ev.id !== editingId &&
+            String(ev.igId || '').trim().toLowerCase() === cleanMomo.toLowerCase()
+        );
+        if (duplicate) {
+          notify('Thành viên với Mã Momo này đã có trong danh sách sự kiện.');
+          return false;
+        }
+
+        const beforePoints = Math.max(0, Number(payload.beforePoints) || 0);
+        const calcStats = computeParticipantEventStats(
+          { igId: cleanMomo, igName: cleanName, beforePoints },
+          state.reports,
+          EVENT_START_ISO
+        );
+        const updatedAt = formatNowVN();
+
+        if (editingId) {
+          const existing = state.events.find(e => e.id === editingId);
+          if (!existing) return false;
+          const updates = {
+            igId: cleanMomo,
+            igName: cleanName,
+            beforePoints,
+            addedPoints: calcStats.addedPoints,
+            currentPoints: calcStats.participatingPoints,
+            note: String(payload.note || '').trim(),
+            updatedAt
+          };
+          const updated = { ...existing, ...updates };
+          dispatch(appActions.updateEvent(editingId, updates));
+          pushToSheet({ action: 'saveEventParticipant', participant: updated });
+          notify('Đã cập nhật điểm người tham gia sự kiện');
+        } else {
+          const created = {
+            id: Date.now(),
+            igId: cleanMomo,
+            igName: cleanName,
+            beforePoints,
+            addedPoints: calcStats.addedPoints,
+            currentPoints: calcStats.participatingPoints,
+            note: String(payload.note || '').trim(),
+            updatedAt
+          };
+          dispatch(appActions.addEvent(created));
+          pushToSheet({ action: 'saveEventParticipant', participant: created });
+          notify(`Đã thêm ${cleanName} (${cleanMomo}) vào sự kiện!`);
+        }
         return true;
+      };
+
+      const quickUpdateEventBeforePoints = (id, rawVal) => {
+        if (!stats.isAdmin) return;
+        const target = state.events.find(e => e.id === id);
+        if (!target) return;
+
+        const val = Math.max(0, Number(rawVal) || 0);
+        if (Number(target.beforePoints) === val) return;
+
+        const calcStats = computeParticipantEventStats(
+          { ...target, beforePoints: val },
+          state.reports,
+          EVENT_START_ISO
+        );
+        const updates = {
+          beforePoints: val,
+          addedPoints: calcStats.addedPoints,
+          currentPoints: calcStats.participatingPoints,
+          updatedAt: formatNowVN()
+        };
+        const updated = { ...target, ...updates };
+        dispatch(appActions.updateEvent(id, updates));
+        pushToSheet({ action: 'saveEventParticipant', participant: updated });
+        notify(`Đã cập nhật Điểm trước sự kiện cho ${target.igName}`);
+      };
+
+      const deleteEventParticipant = id => {
+        if (!stats.isAdmin) {
+          notify('Chỉ Admin mới có quyền xóa người tham gia sự kiện.');
+          return;
+        }
+        if (confirm('Bạn chắc chắn muốn xóa thành viên này khỏi danh sách sự kiện?')) {
+          dispatch(appActions.deleteEvent(id));
+          pushToSheet({ action: 'deleteEventParticipant', id });
+          notify('Đã xóa khỏi danh sách sự kiện');
+        }
       };
 
       const connectSheetUrl = async newUrl => {
@@ -696,7 +853,11 @@ export function AppProvider({ children }) {
             users: state.users.map(toSheetUser),
             reports: state.reports,
             weaponStock: state.weaponStock,
-            weaponLogs: state.weaponLogs
+            weaponLogs: state.weaponLogs,
+            events: state.events.map(ev => {
+              const st = computeParticipantEventStats(ev, state.reports, EVENT_START_ISO);
+              return { ...ev, addedPoints: st.addedPoints, currentPoints: st.participatingPoints };
+            })
           });
           setSheetStatus('connected');
           setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
@@ -733,6 +894,7 @@ export function AppProvider({ children }) {
         reports: state.reports,
         weaponStock: state.weaponStock,
         weaponLogs: state.weaponLogs,
+        events: state.events,
         session: state.session,
         page: state.page,
         search: state.search,
@@ -767,9 +929,12 @@ export function AppProvider({ children }) {
         issueWeapon,
         changeWeaponStatus,
         removeWeaponLog,
-        updateSelfIgName,
-        updateSelfPassword,
-        toggleSelfWeapon,
+        updateOwnIgName,
+        updateOwnPassword,
+        toggleOwnWeapon,
+        saveEventParticipant,
+        quickUpdateEventBeforePoints,
+        deleteEventParticipant,
         syncFromSheet,
         connectSheetUrl,
         disconnectSheet,

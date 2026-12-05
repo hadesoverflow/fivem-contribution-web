@@ -38,3 +38,29 @@ export function exportResourceSummaryCsv(totals, totalCash, filename = 'thong-ke
   ];
   downloadCsvFile(rows, filename);
 }
+
+export function exportEventParticipantsCsv(entries, filename = 'bang-diem-event-su-kien.csv') {
+  const rows = [
+    [
+      '#',
+      'Mã Momo',
+      'Tên Nhân Vật',
+      'Điểm Trước Sự Kiện',
+      'Điểm Cống Hiến (Từ 05/12/2026)',
+      'Điểm Đang Tham Gia Sự Kiện',
+      'Ghi Chú',
+      'Cập Nhật Lúc'
+    ],
+    ...entries.map((e, idx) => [
+      idx + 1,
+      e.igId,
+      e.igName,
+      Number(e.beforePoints) || 0,
+      Number(e.addedPoints) || 0,
+      Number(e.participatingPoints ?? e.beforePoints) || 0,
+      e.note || '',
+      e.updatedAt || ''
+    ])
+  ];
+  downloadCsvFile(rows, filename);
+}

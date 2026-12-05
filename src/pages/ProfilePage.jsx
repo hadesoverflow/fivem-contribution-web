@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -6,30 +6,34 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  LockKeyhole,
+  Lock,
+  Pencil,
   Plus,
-  Save,
   Shield,
-  Sparkles,
+  Swords,
   Trash2,
+  Trophy,
   UserRound
 } from 'lucide-react';
 import { PlayerAvatar } from '../components/ui/PlayerAvatar';
 import { WeaponIcon } from '../components/ui/WeaponIcon';
 import { formatRoleLabel } from '../data/navigation';
 import { USER_WEAPON_OPTIONS, normalizeUserWeapons } from '../data/weapons';
+import { computeLeaderboard } from '../services/contributionService';
 import { money } from '../utils/formatters';
 import { useApp } from '../hooks/useApp';
 
 export function ProfilePage() {
   const {
+    users,
+    reports,
     currentUser,
     myReports,
     myTotalCash,
     myTotalResourceUnits,
-    updateSelfIgName,
-    updateSelfPassword,
-    toggleSelfWeapon,
+    updateOwnIgName,
+    updateOwnPassword,
+    toggleOwnWeapon,
     notify
   } = useApp();
 
@@ -44,25 +48,37 @@ export function ProfilePage() {
     setIgNameInput(currentUser.igName || '');
   }, [currentUser.igName]);
 
-  const userWeapons = normalizeUserWeapons(currentUser);
-  const weaponMap = new Map(userWeapons.map(w => [w.key, w]));
+  const ranked = useMemo(
+    () => computeLeaderboard(users, reports, 'score', 'all', 0),
+    [users, reports]
+  );
+  const myRankEntry = ranked.find(r => Number(r.userId) === Number(currentUser.id));
+
+  const userWeapons = useMemo(
+    () => normalizeUserWeapons(currentUser),
+    [currentUser]
+  );
+  const weaponMap = useMemo(
+    () => new Map(userWeapons.map(w => [w.key, w])),
+    [userWeapons]
+  );
 
   const handleSaveName = e => {
     e.preventDefault();
-    updateSelfIgName(igNameInput);
+    updateOwnIgName(igNameInput);
   };
 
-  const handleChangePassword = e => {
+  const handleSavePassword = e => {
     e.preventDefault();
-    if (!curPass || !newPass) {
-      notify('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.');
+    if (!curPass) {
+      notify('Vui lòng nhập mật khẩu hiện tại.');
       return;
     }
     if (newPass !== confirmPass) {
-      notify('Mật khẩu xác nhận không khớp với mật khẩu mới.');
+      notify('Mật khẩu xác nhận không trùng khớp.');
       return;
     }
-    const ok = updateSelfPassword(curPass, newPass);
+    const ok = updateOwnPassword(curPass, newPass);
     if (ok) {
       setCurPass('');
       setNewPass('');
@@ -79,118 +95,118 @@ export function ProfilePage() {
 
   return (
     <div className="profile-v2-wrap">
-      {/* HERO IDENTITY BANNER */}
-      <section className="panel profile-v2-hero">
-        <div className="profile-v2-identity">
-          <div className="profile-avatar-ring">
+      <section className="panel profile-hero-card">
+        <div className="profile-hero-left">
+          <div className="profile-avatar-halo">
             <PlayerAvatar name={currentUser.igName} seed={currentUser.igId} size={74} />
-            <span className="profile-online-dot" title="Đang hoạt động" />
+            <span className="profile-online-badge" title="Đang hoạt động" />
           </div>
 
-          <div className="profile-v2-title">
-            <span className="eyebrow">PERSONAL DOSSIER · HỒ SƠ THÀNH VIÊN</span>
+          <div className="profile-identity">
+            <div className="eyebrow">HỒ SƠ THÀNH VIÊN · DAWA GANG</div>
             <h2>{currentUser.igName}</h2>
-            <div className="profile-v2-badges">
+            <div className="profile-badges-row">
               <span className={'role-pill ' + currentUser.role.toLowerCase()}>
                 <RoleIcon size={12} /> {formatRoleLabel(currentUser.role)}
               </span>
-              <span className="status approved">Đang hoạt động</span>
-              <span className="profile-joined-pill">
-                <CalendarDays size={12} /> Tham gia: {currentUser.created}
+              <span className="profile-momo-badge">
+                <Lock size={11} /> Mã Momo: <b>{currentUser.igId}</b>
+              </span>
+              <span className="profile-date-badge">
+                <CalendarDays size={12} /> Gia nhập: {currentUser.created}
               </span>
             </div>
           </div>
         </div>
 
         <div className="profile-hero-stats">
-          <div className="profile-mini-stat gold">
-            <small>MÃ MOMO</small>
-            <strong>#{currentUser.igId}</strong>
-            <span><LockKeyhole size={10} /> Đã khóa cố định</span>
+          <div className="profile-kpi-box highlight">
+            <small><Trophy size={11} /> Hạng KPI</small>
+            <strong>{myRankEntry ? `#${myRankEntry.rank}` : '—'}</strong>
           </div>
-          <div className="profile-mini-stat">
-            <small>TÀI NGUYÊN ĐÃ NỘP</small>
+          <div className="profile-kpi-box">
+            <small>Tổng Tài Nguyên</small>
             <strong>{money(myTotalResourceUnits)}</strong>
-            <span>{myReports.length} lần báo cáo</span>
           </div>
-          <div className="profile-mini-stat">
-            <small>TIỀN IG ĐÓNG GÓP</small>
+          <div className="profile-kpi-box">
+            <small>Tổng Tiền IG</small>
             <strong className="gold-text">$ {money(myTotalCash)}</strong>
-            <span>Tích lũy cá nhân</span>
+          </div>
+          <div className="profile-kpi-box">
+            <small>Lần Cống Hiến</small>
+            <strong className="green-text">{myReports.length}</strong>
           </div>
         </div>
       </section>
 
-      {/* PERSONAL WEAPONS ARMORY SHOWCASE */}
-      <section className="panel profile-weapons-panel">
-        <div className="contrib-header profile-section-head">
+      <section className="panel profile-armory-panel">
+        <div className="contrib-header" style={{ marginBottom: 14 }}>
           <div className="contrib-title">
             <span className="title-accent-bar" />
             <div>
-              <h2>Vũ Khí Cá Nhân</h2>
+              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Swords size={18} style={{ color: '#f5c458' }} />
+                Vũ Khí Cá Nhân
+              </h2>
               <p className="weapon-sub-desc">
-                Bấm thêm vũ khí bạn đã có sẵn hoặc xóa vũ khí tự cấp. Riêng vũ khí được Gang cấp phát sẽ khóa bảo vệ, không thể tự xóa.
+                Bạn có thể tự cập nhật thêm vũ khí đã có hoặc gỡ bỏ. Riêng vũ khí do Gang cấp phát được khóa bảo vệ không thể xóa.
               </p>
             </div>
           </div>
-          <span className="profile-armed-count">
-            <Sparkles size={13} /> Đang sở hữu: <b>{userWeapons.length}/3</b>
-          </span>
         </div>
 
         <div className="profile-weapon-grid">
           {USER_WEAPON_OPTIONS.map(opt => {
             const owned = weaponMap.get(opt.key);
-            const isIssued = owned?.source === 'issued';
+            const isIssued = Boolean(owned && owned.source === 'issued');
             const isOwned = Boolean(owned);
 
             return (
               <div
                 key={opt.key}
-                className={
-                  'profile-weapon-card ' +
-                  (isIssued
-                    ? 'is-issued'
-                    : isOwned
-                      ? 'is-owned ' + opt.key
-                      : 'is-empty')
-                }
+                className={`profile-weapon-card ${isOwned ? 'owned ' + opt.key : 'unowned'} ${isIssued ? 'is-issued' : ''}`}
               >
                 <div className="pw-card-top">
+                  <span className="pw-weapon-title">{opt.name}</span>
                   {isIssued ? (
-                    <span className="pw-status-badge issued">
-                      <LockKeyhole size={11} />
-                      {owned.issuer ? `${owned.issuer} cấp` : 'Được Gang cấp'}
+                    <span className="pw-status-pill issued">
+                      <Lock size={11} />
+                      {owned.issuer ? `${owned.issuer} cấp` : 'Được cấp'}
                     </span>
                   ) : isOwned ? (
-                    <span className="pw-status-badge owned">
+                    <span className="pw-status-pill self">
                       <Check size={11} />
-                      {opt.key === 'unarmed' ? 'Đang kích hoạt' : 'Đang có · Tự cấp'}
+                      {opt.key === 'unarmed' ? 'Đang trang bị' : 'Tự cấp'}
                     </span>
                   ) : (
-                    <span className="pw-status-badge empty">Chưa sở hữu</span>
+                    <span className="pw-status-pill empty">Chưa sở hữu</span>
                   )}
                 </div>
 
-                <div className="pw-stage" title={opt.name}>
+                <div className="pw-artwork-stage">
                   <WeaponIcon type={opt.key} variant="card" />
                 </div>
 
+                <p className="pw-desc">
+                  {isIssued
+                    ? `Vũ khí được cấp phát từ Kho Gang (${owned.issuer || 'Quản Lý'}). Không thể tự xóa.`
+                    : isOwned
+                      ? opt.key === 'unarmed'
+                        ? 'Chế độ cận chiến tay không mặc định trong game.'
+                        : 'Vũ khí tự trang bị cá nhân — bạn có thể gỡ bỏ bất cứ lúc nào.'
+                      : 'Nhấn nút bên dưới nếu bạn đã tự trang bị vũ khí này trong game.'}
+                </p>
+
                 <div className="pw-card-foot">
                   {isIssued ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="pw-btn locked"
-                      title="Vũ khí được Gang cấp phát không thể tự xóa"
-                    >
-                      <LockKeyhole size={13} /> Vũ khí được cấp · Đã khóa
+                    <button type="button" className="pw-btn locked" disabled>
+                      <Lock size={13} /> Đã cấp phát (Không thể xóa)
                     </button>
                   ) : isOwned ? (
                     <button
                       type="button"
                       className="pw-btn remove"
-                      onClick={() => toggleSelfWeapon(opt.key)}
+                      onClick={() => toggleOwnWeapon(opt.key)}
                     >
                       <Trash2 size={13} /> Xóa khỏi hồ sơ
                     </button>
@@ -198,9 +214,9 @@ export function ProfilePage() {
                     <button
                       type="button"
                       className="pw-btn add"
-                      onClick={() => toggleSelfWeapon(opt.key)}
+                      onClick={() => toggleOwnWeapon(opt.key)}
                     >
-                      <Plus size={14} /> Thêm vũ khí đã có
+                      <Plus size={14} /> {opt.key === 'unarmed' ? 'Thêm Tay Không' : 'Thêm vũ khí (Tự cấp)'}
                     </button>
                   )}
                 </div>
@@ -210,110 +226,117 @@ export function ProfilePage() {
         </div>
       </section>
 
-      {/* PROFILE EDIT & PASSWORD CHANGE FORMS */}
       <div className="profile-forms-grid">
         <form className="panel profile-form-card" onSubmit={handleSaveName}>
-          <div className="contrib-title" style={{ marginBottom: 14 }}>
+          <div className="contrib-title" style={{ marginBottom: 6 }}>
             <span className="title-accent-bar" />
             <div>
-              <h2>Thông Tin Tài Khoản</h2>
-              <p className="weapon-sub-desc">Chỉnh sửa Tên IG nhân vật. Mã Momo đăng nhập được khóa cố định.</p>
+              <h2>Thông Tin Nhân Vật</h2>
+              <p className="weapon-sub-desc">Chỉnh sửa Tên IG hiển thị. Mã Momo được khóa cố định.</p>
             </div>
           </div>
 
-          <label className="field-label">Mã Momo (Tài khoản đăng nhập)</label>
-          <div className="locked-input-box">
-            <LockKeyhole size={15} />
-            <input value={currentUser.igId} readOnly disabled />
-            <span className="locked-pill">Đã khóa</span>
+          <label className="field-label">
+            Mã Momo (Tài khoản đăng nhập — Đã khóa)
+          </label>
+          <div className="locked-input-box" title="Mã Momo được khóa cố định, không thể chỉnh sửa">
+            <Lock size={15} />
+            <b>{currentUser.igId}</b>
+            <span className="locked-tag">Khóa cố định</span>
           </div>
 
-          <label className="field-label">Tên IG (Tên nhân vật trong game)</label>
-          <div className="profile-input-box">
-            <UserRound size={15} />
+          <label className="field-label">Tên IG (Nhân vật trong game)</label>
+          <div className="input-wrap">
+            <Pencil size={15} style={{ color: '#f2c15a', flexShrink: 0 }} />
             <input
+              type="text"
               required
               value={igNameInput}
               onChange={e => setIgNameInput(e.target.value)}
               placeholder="Nhập Tên IG mới..."
+              style={{ padding: '10px 0' }}
             />
+          </div>
+
+          <div className="profile-meta-strip">
+            <div>
+              <small>VAI TRÒ</small>
+              <b>{formatRoleLabel(currentUser.role)}</b>
+            </div>
+            <div>
+              <small>TRẠNG THÁI</small>
+              <b className="green-text">Đang hoạt động</b>
+            </div>
+            <div>
+              <small>NGÀY TẠO</small>
+              <b>{currentUser.created}</b>
+            </div>
           </div>
 
           <div className="profile-form-actions">
             <button type="submit" className="btn btn-primary">
-              <Save size={15} /> Lưu Tên IG
+              <Check size={15} /> Lưu Tên IG
             </button>
           </div>
         </form>
 
-        <form className="panel profile-form-card" onSubmit={handleChangePassword}>
-          <div className="contrib-title" style={{ marginBottom: 14 }}>
+        <form className="panel profile-form-card" onSubmit={handleSavePassword}>
+          <div className="contrib-title" style={{ marginBottom: 6 }}>
             <span className="title-accent-bar" />
             <div>
-              <h2>Đổi Mật Khẩu</h2>
-              <p className="weapon-sub-desc">Cập nhật mật khẩu bảo mật cho tài khoản của bạn.</p>
+              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <KeyRound size={17} style={{ color: '#f5c458' }} />
+                Đổi Mật Khẩu
+              </h2>
+              <p className="weapon-sub-desc">Thay đổi mật khẩu đăng nhập để bảo mật tài khoản.</p>
             </div>
           </div>
 
           <label className="field-label">Mật khẩu hiện tại</label>
-          <div className="profile-input-box">
-            <KeyRound size={15} />
+          <div className="input-wrap">
             <input
               type={showCurPass ? 'text' : 'password'}
               required
               value={curPass}
               onChange={e => setCurPass(e.target.value)}
-              placeholder="Nhập mật khẩu đang sử dụng..."
+              placeholder="Nhập mật khẩu đang dùng..."
+              style={{ padding: '10px 0' }}
             />
-            <button
-              type="button"
-              className="pass-eye-btn"
-              onClick={() => setShowCurPass(v => !v)}
-            >
-              {showCurPass ? <EyeOff size={15} /> : <Eye size={15} />}
+            <button type="button" onClick={() => setShowCurPass(v => !v)}>
+              {showCurPass ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
 
-          <div className="profile-pass-two-cols">
-            <div>
-              <label className="field-label">Mật khẩu mới</label>
-              <div className="profile-input-box">
-                <KeyRound size={15} />
-                <input
-                  type={showNewPass ? 'text' : 'password'}
-                  required
-                  value={newPass}
-                  onChange={e => setNewPass(e.target.value)}
-                  placeholder="Mật khẩu mới..."
-                />
-                <button
-                  type="button"
-                  className="pass-eye-btn"
-                  onClick={() => setShowNewPass(v => !v)}
-                >
-                  {showNewPass ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </div>
+          <label className="field-label">Mật khẩu mới</label>
+          <div className="input-wrap">
+            <input
+              type={showNewPass ? 'text' : 'password'}
+              required
+              value={newPass}
+              onChange={e => setNewPass(e.target.value)}
+              placeholder="Nhập mật khẩu mới (tối thiểu 4 ký tự)..."
+              style={{ padding: '10px 0' }}
+            />
+            <button type="button" onClick={() => setShowNewPass(v => !v)}>
+              {showNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
 
-            <div>
-              <label className="field-label">Xác nhận mật khẩu mới</label>
-              <div className="profile-input-box">
-                <KeyRound size={15} />
-                <input
-                  type={showNewPass ? 'text' : 'password'}
-                  required
-                  value={confirmPass}
-                  onChange={e => setConfirmPass(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới..."
-                />
-              </div>
-            </div>
+          <label className="field-label">Xác nhận mật khẩu mới</label>
+          <div className="input-wrap">
+            <input
+              type={showNewPass ? 'text' : 'password'}
+              required
+              value={confirmPass}
+              onChange={e => setConfirmPass(e.target.value)}
+              placeholder="Nhập lại mật khẩu mới..."
+              style={{ padding: '10px 0' }}
+            />
           </div>
 
           <div className="profile-form-actions">
             <button type="submit" className="btn btn-primary">
-              <Check size={15} /> Cập nhật mật khẩu
+              <KeyRound size={15} /> Cập Nhật Mật Khẩu
             </button>
           </div>
         </form>

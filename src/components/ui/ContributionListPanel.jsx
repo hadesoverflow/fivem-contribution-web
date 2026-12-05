@@ -8,8 +8,8 @@ import {
   Search,
   Trash2
 } from 'lucide-react';
-import { RESOURCE_ITEMS } from '../../data/items';
-import { money, sumItems } from '../../utils/formatters';
+import { RESOURCE_ITEMS, computeItemsPoints } from '../../data/items';
+import { formatPoints, money, sumItems } from '../../utils/formatters';
 import { extractDateInfo, filterReportsByPeriod, formatIsoToVN } from '../../utils/dateUtils';
 import { exportContributionsCsv } from '../../services/exportService';
 import { getIconUrl } from '../../assets/assetPaths';
@@ -199,6 +199,7 @@ export function ContributionListPanel({
               <th>Tên IG</th>
               <th>Tài Nguyên Cống Hiến</th>
               <th className="col-center">Tổng Số Lượng</th>
+              <th className="col-center">Điểm</th>
               <th>Tiền IG</th>
               <th>Thời Gian</th>
               <th className="col-center">Thao Tác</th>
@@ -207,7 +208,7 @@ export function ContributionListPanel({
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
-                <td colSpan="8" className="empty">Không tìm thấy bản ghi cống hiến phù hợp.</td>
+                <td colSpan="9" className="empty">Không tìm thấy bản ghi cống hiến phù hợp.</td>
               </tr>
             ) : (
               pageRows.map((r, idx) => {
@@ -236,6 +237,11 @@ export function ContributionListPanel({
                       </div>
                     </td>
                     <td className="col-center"><b className="total-qty">{money(sumItems(r.items))}</b></td>
+                    <td className="col-center">
+                      <span className="event-gain-pill positive">
+                        +{formatPoints(computeItemsPoints(r.items))} đ
+                      </span>
+                    </td>
                     <td className="gold-text">$ {money(r.cash)}</td>
                     <td className="time-cell">{r.date}</td>
                     <td className="col-center">

@@ -1,6 +1,7 @@
 const SHEET_USERS = 'Users';
 const SHEET_REPORTS = 'Reports';
 const SHEET_ARMORY = 'System Armory';
+const SHEET_EVENTS = 'Event Sự Kiện';
 
 const REPORT_HEADERS = [
   'ID', 'UserID', 'Mã Momo', 'Tên IG',
@@ -15,6 +16,43 @@ const USER_HEADERS = [
 
 const ARMORY_HEADERS = [
   'ID', 'UserID', 'Mã Momo', 'Tên IG', 'Loại Vũ Khí', 'Số Lượng', 'Trạng Thái', 'Người Cấp', 'Thời Gian', 'Ghi Chú'
+];
+
+const EVENT_HEADERS = [
+  'ID', 'Mã Momo', 'Tên Nhân Vật', 'Điểm Trước Sự Kiện', 'Điểm Cống Hiến (Từ 05/12)', 'Điểm Đang Tham Gia Sự Kiện', 'Ghi Chú', 'Cập Nhật Lúc'
+];
+
+const EVENT_START_ISO = '2026-12-05';
+
+const ITEM_POINT_RATES = {
+  flower: 1 / 3,
+  leafFlower: 1,
+  papaya: 1 / 3,
+  papayaLeaf: 1,
+  crystal: 1 / 5,
+  bomb: 0,
+  fishing: 5,
+  stone: 10,
+  bandage: 1
+};
+
+const INITIAL_EVENT_SEED = [
+  { id: 1, igId: '7802', igName: 'vinh chat', beforePoints: 3666, note: '', updatedAt: '05/12/2026' },
+  { id: 2, igId: '1419', igName: 'LONG HAC', beforePoints: 2727, note: '', updatedAt: '05/12/2026' },
+  { id: 3, igId: '12845', igName: 'Nguyễn Văn Huy', beforePoints: 4, note: '', updatedAt: '05/12/2026' },
+  { id: 4, igId: '3900', igName: 'ANam Phố Cổ', beforePoints: 3379, note: '', updatedAt: '05/12/2026' },
+  { id: 5, igId: '4900', igName: 'Choi Xong Zong', beforePoints: 2076, note: '', updatedAt: '05/12/2026' },
+  { id: 6, igId: '10369', igName: 'Giàng A Lổi', beforePoints: 68, note: '', updatedAt: '05/12/2026' },
+  { id: 7, igId: '7421', igName: 'Gim tgim', beforePoints: 911, note: '', updatedAt: '05/12/2026' },
+  { id: 8, igId: '12424', igName: 'Trần Đức Long', beforePoints: 271, note: '', updatedAt: '05/12/2026' },
+  { id: 9, igId: '10056', igName: 'Khang Thái', beforePoints: 968, note: '', updatedAt: '05/12/2026' },
+  { id: 10, igId: '7692', igName: 'Anh Seven Media', beforePoints: 70, note: '', updatedAt: '05/12/2026' },
+  { id: 11, igId: '6953', igName: 'Te Zet', beforePoints: 3963, note: '', updatedAt: '05/12/2026' },
+  { id: 12, igId: '12230', igName: 'Ktv Hera', beforePoints: 582, note: '', updatedAt: '05/12/2026' },
+  { id: 13, igId: '12223', igName: 'Bo chí ktv', beforePoints: 148, note: '', updatedAt: '05/12/2026' },
+  { id: 14, igId: '9378', igName: 'Kayy Hh', beforePoints: 0, note: '', updatedAt: '05/12/2026' },
+  { id: 15, igId: '5015', igName: 'Anh David', beforePoints: 681, note: '', updatedAt: '05/12/2026' },
+  { id: 16, igId: '2183', igName: 'Mr Tanjr', beforePoints: 0, note: '', updatedAt: '05/12/2026' }
 ];
 
 const ITEM_KEYS = [
@@ -331,6 +369,115 @@ function armoryLogToRow(w) {
   ];
 }
 
+function ensureEventsSheet(ss) {
+  const oldEventsTab = ss.getSheetByName('Events');
+  if (oldEventsTab && oldEventsTab.getLastRow() <= 1 && !ss.getSheetByName(SHEET_EVENTS)) {
+    oldEventsTab.setName(SHEET_EVENTS);
+  }
+  let sheet = ss.getSheetByName(SHEET_EVENTS);
+  if (!sheet) sheet = ss.insertSheet(SHEET_EVENTS);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS]);
+    sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffd56b');
+    sheet.setFrozenRows(1);
+    const seedRows = INITIAL_EVENT_SEED.map(eventParticipantToRow);
+    sheet.getRange(2, 1, seedRows.length, EVENT_HEADERS.length).setValues(seedRows);
+  } else {
+    sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS]);
+    sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setFontWeight('bold').setBackground('#1e293b').setFontColor('#ffd56b');
+  }
+  return sheet;
+}
+
+function extractReportIso(dateStr) {
+  const m = String(dateStr || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!m) return '';
+  return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+}
+
+function computeParticipantFromReports(igId, beforePoints, reports) {
+  const targetMomo = String(igId || '').trim().toLowerCase();
+  let addedRaw = 0;
+  for (let i = 0; i < reports.length; i++) {
+    const r = reports[i];
+    const iso = extractReportIso(r.date);
+    if (!iso || iso < EVENT_START_ISO) continue;
+    if (String(r.igId || '').trim().toLowerCase() !== targetMomo) continue;
+    const items = r.items || {};
+    for (let k = 0; k < ITEM_KEYS.length; k++) {
+      const key = ITEM_KEYS[k];
+      const qty = Number(items[key]) || 0;
+      const rate = ITEM_POINT_RATES[key] || 0;
+      if (qty > 0 && rate > 0) addedRaw += qty * rate;
+    }
+  }
+  const round2 = function (v) { return Math.round((Number(v) || 0) * 100) / 100; };
+  const addedPoints = round2(addedRaw);
+  const currentPoints = round2((Number(beforePoints) || 0) + addedRaw);
+  return { addedPoints: addedPoints, currentPoints: currentPoints };
+}
+
+function readAllEvents(eventSheet) {
+  const lastRow = eventSheet.getLastRow();
+  if (lastRow <= 1) return [];
+  const raw = eventSheet.getRange(2, 1, lastRow - 1, EVENT_HEADERS.length).getValues();
+  const display = eventSheet.getRange(2, 1, lastRow - 1, EVENT_HEADERS.length).getDisplayValues();
+  const list = [];
+  for (let i = 0; i < display.length; i++) {
+    const r = display[i];
+    const rv = raw[i];
+    if (!r[1] && !r[2]) continue;
+    const beforePts = Number(String(rv[3]).replace(/[^\d.-]/g, '')) || 0;
+    list.push({
+      id: Number(rv[0]) || i + 1,
+      igId: String(r[1] || '').trim(),
+      igName: String(r[2] || '').trim(),
+      beforePoints: beforePts,
+      note: String(r[6] || '').trim(),
+      updatedAt: String(r[7] || '').trim()
+    });
+  }
+  return list;
+}
+
+function eventParticipantToRow(p) {
+  const beforePts = Number(p.beforePoints) || 0;
+  const addedPts = p.addedPoints !== undefined && p.addedPoints !== null ? (Number(p.addedPoints) || 0) : 0;
+  const curPts =
+    p.currentPoints !== undefined && p.currentPoints !== null && String(p.currentPoints).trim() !== ''
+      ? (Number(p.currentPoints) || 0)
+      : Math.round((beforePts + addedPts) * 100) / 100;
+  return [
+    p.id,
+    "'" + String(p.igId || ''),
+    String(p.igName || ''),
+    beforePts,
+    addedPts,
+    curPts,
+    String(p.note || ''),
+    "'" + String(p.updatedAt || '')
+  ];
+}
+
+function syncEventsSheetWithReports(eventSheet, reports) {
+  const existing = readAllEvents(eventSheet);
+  if (existing.length === 0) return;
+  const rows = existing.map(function (p) {
+    const calc = computeParticipantFromReports(p.igId, p.beforePoints, reports);
+    return eventParticipantToRow({
+      id: p.id,
+      igId: p.igId,
+      igName: p.igName,
+      beforePoints: p.beforePoints,
+      addedPoints: calc.addedPoints,
+      currentPoints: calc.currentPoints,
+      note: p.note,
+      updatedAt: p.updatedAt
+    });
+  });
+  eventSheet.getRange(2, 1, rows.length, EVENT_HEADERS.length).setValues(rows);
+}
+
 function findRowById(sheet, id, startRow) {
   const firstDataRow = startRow || 2;
   const lastRow = sheet.getLastRow();
@@ -353,11 +500,13 @@ function doGet() {
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
     const armorySheet = ensureArmorySheet(ss);
+    const eventSheet = ensureEventsSheet(ss);
 
     const users = readAllUsers(userSheet);
     const reports = readAllReports(reportSheet, users);
     const weaponStock = readArmoryStock(armorySheet);
     const weaponLogs = readArmoryLogs(armorySheet);
+    const events = readAllEvents(eventSheet);
 
     return jsonResponse({
       ok: true,
@@ -367,7 +516,8 @@ function doGet() {
       users: users,
       reports: reports,
       weaponStock: weaponStock,
-      weaponLogs: weaponLogs
+      weaponLogs: weaponLogs,
+      events: events
     });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err.message || err) });
@@ -384,11 +534,13 @@ function doPost(e) {
     const userSheet = ensureSheet(ss, SHEET_USERS, USER_HEADERS);
     const reportSheet = ensureSheet(ss, SHEET_REPORTS, REPORT_HEADERS);
     const armorySheet = ensureArmorySheet(ss);
+    const eventSheet = ensureEventsSheet(ss);
 
     if (action === 'addReport') {
       reportSheet.insertRowAfter(1);
       reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setValues([reportToRow(payload.report)]);
       reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
+      syncEventsSheetWithReports(eventSheet, readAllReports(reportSheet, readAllUsers(userSheet)));
       return jsonResponse({ ok: true });
     }
     if (action === 'bulkAddReports') {
@@ -398,6 +550,7 @@ function doPost(e) {
         const rows = list.map(reportToRow);
         reportSheet.getRange(2, 1, rows.length, REPORT_HEADERS.length).setValues(rows);
         reportSheet.getRange(2, 1, rows.length, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
+        syncEventsSheetWithReports(eventSheet, readAllReports(reportSheet, readAllUsers(userSheet)));
       }
       return jsonResponse({ ok: true, count: list.length });
     }
@@ -410,11 +563,15 @@ function doPost(e) {
         reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setValues([reportToRow(r)]);
         reportSheet.getRange(2, 1, 1, REPORT_HEADERS.length).setBackground(null).setFontWeight('normal').setFontColor(null);
       }
+      syncEventsSheetWithReports(eventSheet, readAllReports(reportSheet, readAllUsers(userSheet)));
       return jsonResponse({ ok: true });
     }
     if (action === 'deleteReport') {
       const rowIdx = findRowById(reportSheet, payload.id, 2);
-      if (rowIdx > 0) reportSheet.deleteRow(rowIdx);
+      if (rowIdx > 0) {
+        reportSheet.deleteRow(rowIdx);
+        syncEventsSheetWithReports(eventSheet, readAllReports(reportSheet, readAllUsers(userSheet)));
+      }
       return jsonResponse({ ok: true });
     }
     if (action === 'saveUser') {
@@ -491,6 +648,44 @@ function doPost(e) {
       if (rowIdx > 0) armorySheet.deleteRow(rowIdx);
       return jsonResponse({ ok: true });
     }
+    if (action === 'saveEventParticipant') {
+      const p = payload.participant;
+      const users = readAllUsers(userSheet);
+      const reports = readAllReports(reportSheet, users);
+      const calc = computeParticipantFromReports(p.igId, p.beforePoints, reports);
+      const rowData = eventParticipantToRow({
+        id: p.id,
+        igId: p.igId,
+        igName: p.igName,
+        beforePoints: p.beforePoints,
+        addedPoints: calc.addedPoints,
+        currentPoints: calc.currentPoints,
+        note: p.note,
+        updatedAt: p.updatedAt
+      });
+      const rowIdx = findRowById(eventSheet, p.id, 2);
+      if (rowIdx > 0) {
+        eventSheet.getRange(rowIdx, 1, 1, EVENT_HEADERS.length).setValues([rowData]);
+      } else {
+        eventSheet.appendRow(rowData);
+      }
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'deleteEventParticipant') {
+      const rowIdx = findRowById(eventSheet, payload.id, 2);
+      if (rowIdx > 0) eventSheet.deleteRow(rowIdx);
+      return jsonResponse({ ok: true });
+    }
+    if (action === 'seedEvents') {
+      const evList = payload.events || [];
+      if (eventSheet.getLastRow() > 1) {
+        eventSheet.getRange(2, 1, eventSheet.getLastRow() - 1, EVENT_HEADERS.length).clearContent();
+      }
+      if (evList.length > 0) {
+        eventSheet.getRange(2, 1, evList.length, EVENT_HEADERS.length).setValues(evList.map(eventParticipantToRow));
+      }
+      return jsonResponse({ ok: true });
+    }
     if (action === 'seedAll') {
       const users = (payload.users || []).filter(function (u) {
         return String(u.username || '') !== '__sys_weapons__' && String(u.id) !== '999999999';
@@ -498,6 +693,7 @@ function doPost(e) {
       const reports = payload.reports || [];
       const weaponStock = payload.weaponStock;
       const weaponLogs = payload.weaponLogs;
+      const events = payload.events;
 
       cleanupLegacySysRow(userSheet);
       if (userSheet.getLastRow() > 1) {
@@ -523,6 +719,14 @@ function doPost(e) {
         }
         if (weaponLogs.length > 0) {
           armorySheet.getRange(3, 1, weaponLogs.length, ARMORY_HEADERS.length).setValues(weaponLogs.map(armoryLogToRow));
+        }
+      }
+      if (Array.isArray(events)) {
+        if (eventSheet.getLastRow() > 1) {
+          eventSheet.getRange(2, 1, eventSheet.getLastRow() - 1, EVENT_HEADERS.length).clearContent();
+        }
+        if (events.length > 0) {
+          eventSheet.getRange(2, 1, events.length, EVENT_HEADERS.length).setValues(events.map(eventParticipantToRow));
         }
       }
       return jsonResponse({ ok: true });

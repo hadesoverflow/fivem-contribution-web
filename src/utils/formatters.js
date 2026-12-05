@@ -1,5 +1,10 @@
 export const money = n => new Intl.NumberFormat('en-US').format(n || 0);
 
+export const formatPoints = n => {
+  const rounded = Math.round((Number(n) || 0) * 100) / 100;
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(rounded);
+};
+
 export const sumItems = items =>
   Object.values(items || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
 

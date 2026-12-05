@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ContributionsPage } from './pages/ContributionsPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
+import { EventsPage } from './pages/EventsPage';
 import { WeaponsPage } from './pages/WeaponsPage';
 import { StatisticsPage } from './pages/StatisticsPage';
 import { UsersPage } from './pages/UsersPage';
@@ -24,6 +25,7 @@ function AppRoutes() {
       {page === 'dashboard' && <DashboardPage />}
       {['contributions', 'myreports'].includes(page) && <ContributionsPage />}
       {page === 'leaderboard' && <LeaderboardPage />}
+      {page === 'events' && <EventsPage />}
       {page === 'weapons' && isStaff && <WeaponsPage />}
       {page === 'statistics' && isStaff && <StatisticsPage />}
       {page === 'users' && isStaff && <UsersPage />}
