@@ -38,27 +38,40 @@ export function EventsPage() {
     deleteEventParticipant
   } = useApp();
 
-  const [sortMode, setSortMode] = useState('order');
+  const [sortMode, setSortMode] = useState('current');
   const [query, setQuery] = useState('');
   const [editingEntry, setEditingEntry] = useState(null);
   const [showModal, setShowModal] = useState(false);
 
-  const enriched = useMemo(
-    () =>
-      events.map((entry, idx) => {
-        const calc = computeParticipantEventStats(entry, reports, EVENT_START_ISO);
-        return {
-          ...entry,
-          originalRank: idx + 1,
-          beforePoints: calc.beforePoints,
-          addedPoints: calc.addedPoints,
-          participatingPoints: calc.participatingPoints,
-          eventReportCount: calc.eventReportCount,
-          itemBreakdown: calc.itemBreakdown
-        };
-      }),
-    [events, reports]
-  );
+  const enriched = useMemo(() => {
+    const withCalc = events.map((entry, idx) => {
+      const calc = computeParticipantEventStats(entry, reports, EVENT_START_ISO);
+      return {
+        ...entry,
+        originalRank: idx + 1,
+        beforePoints: calc.beforePoints,
+        addedPoints: calc.addedPoints,
+        participatingPoints: calc.participatingPoints,
+        eventReportCount: calc.eventReportCount,
+        itemBreakdown: calc.itemBreakdown
+      };
+    });
+
+    const rankedIds = [...withCalc]
+      .sort(
+        (a, b) =>
+          (Number(b.participatingPoints) || 0) - (Number(a.participatingPoints) || 0) ||
+          (Number(b.addedPoints) || 0) - (Number(a.addedPoints) || 0) ||
+          (Number(b.beforePoints) || 0) - (Number(a.beforePoints) || 0)
+      )
+      .map((item, rankIdx) => [item.id, rankIdx + 1]);
+    const rankById = new Map(rankedIds);
+
+    return withCalc.map(item => ({
+      ...item,
+      eventRank: rankById.get(item.id) || item.originalRank
+    }));
+  }, [events, reports]);
 
   const filteredAndSorted = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -187,10 +200,10 @@ export function EventsPage() {
           <div className="contrib-controls">
             <div className="rank-metric-tabs">
               {[
-                ['order', 'Danh sách gốc'],
                 ['current', 'Điểm đang tham gia'],
                 ['added', 'Cống hiến từ 05/12'],
-                ['before', 'Điểm trước sự kiện']
+                ['before', 'Điểm trước sự kiện'],
+                ['order', 'Danh sách gốc']
               ].map(([k, label]) => (
                 <button
                   key={k}
@@ -258,7 +271,12 @@ export function EventsPage() {
                 </tr>
               ) : (
                 pageRows.map((row, idx) => {
-                  const displayRank = startIdx + idx + 1;
+                  const displayRank =
+                    sortMode === 'order'
+                      ? row.originalRank
+                      : sortMode === 'current'
+                        ? row.eventRank
+                        : startIdx + idx + 1;
                   const isMe =
                     String(row.igId || '').trim().toLowerCase() ===
                     String(currentUser?.igId || '').trim().toLowerCase();
@@ -277,7 +295,7 @@ export function EventsPage() {
                               : '')
                           }
                         >
-                          {sortMode === 'order' ? row.originalRank : displayRank}
+                          {displayRank}
                         </span>
                       </td>
 
